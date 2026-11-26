@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Panel de Administración - CircularMatch</title>
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#FFFFFF" stroke-width="2"/>
+    <path d="M7 12L10 15L17 8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+            <span>CircularMatch</span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button"
+                aria-expanded="false" aria-controls="menu-principal">
+            ☰ Menú
+        </button>
+        <nav class="nav" id="menu-principal" aria-label="Principal">
+            <a href="index.html">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="publicaciones.html">Mis publicaciones</a>
+            <a href="impacto.html">Impacto</a>
+            <a href="ayuda.html">Ayuda</a>
+            <a href="admin.html" aria-current="page">Admin</a>
+        </nav>
+        <div class="auth-buttons">
+            <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
+            <div class="user-profile">
+                <span class="avatar" aria-hidden="true">A</span>
+                <span class="user-name">Administración Central</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido-principal" class="content-section" tabindex="-1">
+        <div class="page-header">
+            <h1>Panel de Administración del Sistema</h1>
+            <p class="text-sm">Gestión centralizada de cuentas corporativas, verificación B2B, categorías de materiales, parámetros globales y auditoría (HU-042 a HU-048).</p>
+        </div>
+
+        <div id="admin-toast" class="cm-toast" role="status" aria-live="polite"></div>
+
+        <!-- Tabs de administración -->
+        <div class="tabs" role="tablist" aria-label="Módulos de administración">
+            <button type="button" role="tab" class="tab active" aria-selected="true" data-admin-tab="usuarios">
+                1. Usuarios y Roles (HU-042/043)
+            </button>
+            <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="empresas">
+                2. Verificación Empresas (HU-046)
+            </button>
+            <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="categorias">
+                3. Categorías y CO₂ (HU-044)
+            </button>
+            <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="config">
+                4. Parámetros y Auditoría (HU-047/048)
+            </button>
+              <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="publicaciones">
+                5. Publicaciones (HU-045)
+            </button>
+        </div>
+
+        <!-- TAB 1: USUARIOS Y ROLES -->
+        <section id="panel-admin-usuarios">
+              <div class="calculator-card" style="padding:1.5rem; margin-bottom:1.5rem;">
+                <h2 id="titulo-form-usuario" style="font-size:1.2rem; margin-bottom:0.75rem;">Crear cuenta de usuario</h2>
+                <form id="form-usuario" novalidate>
+                    <input type="hidden" id="usr-id">
+                    <div class="cm-form-row">
+                        <div class="form-group">
+                            <label for="usr-nombre">Nombre completo *</label>
+                            <input type="text" id="usr-nombre" required>
+                            <span class="field-error" id="err-usr-nombre" role="alert"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="usr-empresa">Empresa *</label>
+                            <input type="text" id="usr-empresa" required>
+                            <span class="field-error" id="err-usr-empresa" role="alert"></span>
+                        </div>
+                    </div>
+                    <div class="cm-form-row">
+                        <div class="form-group">
+                            <label for="usr-correo">Correo *</label>
+                            <input type="email" id="usr-correo" required>
+                            <span class="field-error" id="err-usr-correo" role="alert"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="usr-rol">Rol *</label>
+                            <select id="usr-rol">
+                                <option value="generador">Generador (Oferente)</option>
+                                <option value="receptor">Receptor (Comprador)</option>
+                                <option value="soporte">Soporte técnico</option>
+                                <option value="admin">Administrador</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                        <button type="submit" class="btn-primary" id="btn-guardar-usuario">Crear cuenta</button>
+                        <button type="button" class="btn-secondary" id="btn-cancelar-usuario" hidden>Cancelar edición</button>
+                    </div>
+                </form>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Cuentas registradas, asignación de roles y control de suspensión</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Usuario / Empresa</th>
+                            <th scope="col">Correo</th>
+                            <th scope="col">Rol asignado</th>
+                            <th scope="col">Estado cuenta</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-admin-usuarios"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 2: VERIFICACIÓN DE EMPRESAS -->
+        <section id="panel-admin-empresas" hidden>
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Validación documental RUC y estado de verificación B2B en catálogo</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Razón social</th>
+                            <th scope="col">RUC</th>
+                            <th scope="col">Rubro / Distrito</th>
+                            <th scope="col">Estado verificación</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-admin-empresas"></tbody>
+                </table>
+            </div>
+        </section>
+
+         <!-- TAB 5: SUPERVISIÓN DE PUBLICACIONES (HU-045) -->
+        <section id="panel-admin-publicaciones" hidden>
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Publicaciones registradas en la plataforma y su estado de moderación</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Material</th>
+                            <th scope="col">Empresa</th>
+                            <th scope="col">Cantidad</th>
+                            <th scope="col">Moderación</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-admin-publicaciones"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: CATEGORÍAS Y FACTORES DE EMISIÓN -->
+        <section id="panel-admin-categorias" hidden>
+            <div class="calculator-card" style="padding:1.5rem; margin-bottom:1.5rem;">
+                <h2 style="font-size:1.2rem; margin-bottom:0.75rem;">Agregar nueva categoría de subproducto</h2>
+                <form id="form-nueva-categoria" class="cm-form-row" style="grid-template-columns: 2fr 1fr auto; align-items:end;" novalidate>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="cat-nombre">Nombre de la categoría *</label>
+                        <input type="text" id="cat-nombre" required placeholder="Ej: Textil industrial o Vidrio">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="cat-factor">Factor CO₂ (t CO₂e/t) *</label>
+                        <input type="number" id="cat-factor" min="0.01" step="0.01" required placeholder="Ej: 1.25">
+                    </div>
+                    <button type="submit" class="btn-primary">+ Agregar categoría</button>
+                </form>
+                <span class="field-error" id="err-admin-cat" role="alert"></span>
+            </div>
+
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Catálogo maestro de categorías sincronizado con Inicio, Catálogo e Impacto</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Factor emisión (t CO₂e/t)</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-admin-categorias"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 4: PARÁMETROS GLOBALES Y BITÁCORA DE AUDITORÍA -->
+        <section id="panel-admin-config" hidden>
+            <div class="support-grid">
+                <div class="calculator-card" style="padding:1.5rem;">
+                    <h2 style="font-size:1.25rem; margin-bottom:0.75rem;">Parámetros operativos (HU-048)</h2>
+                    <form id="form-admin-config" novalidate>
+                        <div class="form-group">
+                            <label for="cfg-radio-max">Radio máximo de búsqueda en catálogo (km)</label>
+                            <input type="number" id="cfg-radio-max" min="5" max="200" value="50" required aria-describedby="err-cfg-radio-max">
+                            <span class="field-error" id="err-cfg-radio-max" role="alert"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="cfg-peso-pdf">Tamaño máximo de fichas técnicas PDF (MB)</label>
+                            <input type="number" id="cfg-peso-pdf" min="1" max="50" value="10" required aria-describedby="err-cfg-peso-pdf">
+                            <span class="field-error" id="err-cfg-peso-pdf" role="alert"></span>
+                        </div>
+                        <div class="filter-group" style="margin-bottom:1rem;">
+                            <label>
+                                <input type="checkbox" id="cfg-ruc-obligatorio" checked>
+                                Exigir RUC validado para publicar lotes
+                            </label>
+                        </div>
+                        <button type="submit" class="btn-primary">Guardar parámetros</button>
+                    </form>
+                </div>
+
+                <div>
+                    <h2 style="font-size:1.25rem; margin-bottom:0.75rem;">Bitácora de auditoría del sistema (HU-047)</h2>
+                    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem;" role="group" aria-label="Filtros de la bitácora">
+                        <div class="select-field">
+                            <label for="aud-usuario">Usuario:</label>
+                            <input type="search" id="aud-usuario">
+                        </div>
+                        <div class="select-field">
+                            <label for="aud-fecha">Fecha:</label>
+                            <input type="date" id="aud-fecha">
+                        </div>
+                        <div class="select-field">
+                            <label for="aud-tipo">Tipo de acción:</label>
+                            <select id="aud-tipo">
+                                <option value="">Todas</option>
+                                <option value="usuarios">Usuarios y roles</option>
+                                <option value="empresas">Empresas</option>
+                                <option value="categorias">Categorías y factores</option>
+                                <option value="publicaciones">Publicaciones</option>
+                                <option value="soporte">Mesa de soporte</option>
+                                <option value="comunicacion">Solicitudes y ofertas</option>
+                                <option value="config">Parámetros</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn-text" id="aud-limpiar">Limpiar filtros</button>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <caption>Registro cronológico de cambios administrativos</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Fecha / Hora</th>
+                                    <th scope="col">Usuario</th>
+                                    <th scope="col">Acción ejecutada</th>
+                                    <th scope="col">Detalle</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-admin-auditoria" aria-live="polite"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+  <!-- Modal: Detalle y moderación de una publicación (HU-045) -->
+    <dialog class="modal" id="modal-admin-pub" aria-labelledby="admin-pub-titulo">
+        <div class="modal-head">
+            <h2 id="admin-pub-titulo">Detalle de la publicación</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-admin-pub" aria-label="Cerrar detalle">
+                ✕ Cerrar
+            </button>
+        </div>
+        <div class="modal-body" id="admin-pub-cuerpo"></div>
+    </dialog>
+  <!-- Modal: Editar empresa (HU-046) -->
+    <dialog class="modal" id="modal-admin-empresa" aria-labelledby="admin-emp-titulo">
+        <div class="modal-head">
+            <h2 id="admin-emp-titulo">Editar empresa</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-emp" aria-label="Cerrar formulario">✕ Cerrar</button>
+        </div>
+        <div class="modal-body">
+            <form id="form-admin-empresa" novalidate>
+                <input type="hidden" id="emp-id">
+                <div class="form-group">
+                    <label for="emp-nombre">Razón social *</label>
+                    <input type="text" id="emp-nombre" required aria-describedby="err-emp-nombre">
+                    <span class="field-error" id="err-emp-nombre" role="alert"></span>
+                </div>
+                <div class="form-group">
+                    <label for="emp-rubro">Rubro</label>
+                    <input type="text" id="emp-rubro">
+                </div>
+                <div class="form-group">
+                    <label for="emp-distrito">Distrito</label>
+                    <input type="text" id="emp-distrito">
+                </div>
+                <div class="form-group">
+                    <label for="emp-estado">Estado de verificación</label>
+                    <select id="emp-estado">
+                        <option value="aprobada">Verificada</option>
+                        <option value="pendiente">Pendiente</option>
+                        <option value="rechazada">Rechazada</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-primary">Guardar cambios</button>
+            </form>
+        </div>
+    </dialog>
+    <footer class="footer">
+        <p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p>
+    </footer>
+
+    <script src="../js/data.js"></script>
+    <script src="../js/rol.js"></script>
+    <script src="../js/comunicacion.js"></script>
+    <script src="../js/main.js"></script>
+    <script src="../js/admin.js"></script>
+</body>
+</html>

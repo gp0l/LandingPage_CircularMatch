@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Ayuda y Soporte - CircularMatch</title>
+    <meta name="description" content="Centro de soporte, bandeja de atención de tickets, historial de respuestas y escalamiento.">
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="preload" href="../assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="icon" href="../favicon.ico" sizes="any">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#FFFFFF" stroke-width="2"/>
+                <path d="M7 12L10 15L17 8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>CircularMatch</span>
+        </a>
+
+        <button type="button" id="menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="menu-principal">
+            <span aria-hidden="true">☰</span> Menú
+        </button>
+
+        <nav class="nav" id="menu-principal" aria-label="Principal">
+            <a href="index.html">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="publicaciones.html">Mis publicaciones</a>
+            <a href="impacto.html">Impacto</a>
+            <a href="ayuda.html" aria-current="page">Ayuda</a>
+            <a href="admin.html" hidden>Admin</a>
+        </nav>
+
+        <div class="auth-buttons">
+            <button type="button" class="btn-icon" aria-label="Notificaciones"><span aria-hidden="true">🔔</span></button>
+            <div class="user-profile">
+                <span class="avatar" aria-hidden="true">P</span>
+                <span class="user-name">Planta Norte S.A.C.</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido-principal" tabindex="-1">
+        <section class="content-section" aria-labelledby="titulo-pagina">
+            <div class="section-header">
+                <div>
+                    <h1 id="titulo-pagina"><span class="emoji" aria-hidden="true">🛟</span> Ayuda y Mesa de Soporte (HU-035 a HU-041)</h1>
+                    <p id="ayuda-subtitulo-rol" class="text-sm">Vista activa: <strong>Empresa Usuaria</strong> — crea consultas y revisa respuestas.</p>
+                </div>
+                <button type="button" id="btn-nuevo-ticket" class="btn-primary">➕ Abrir nuevo ticket</button>
+            </div>
+
+            <div id="ayuda-alerta" class="cm-toast" role="status" aria-live="polite"></div>
+
+            <div class="support-grid">
+                <div class="support-info">
+                    <h2><span class="emoji" aria-hidden="true">🎧</span> Centro de asistencia B2B</h2>
+                    <p>Cambia en el selector superior a <strong>Rol: Soporte técnico</strong> para atender tickets, responder con historial o escalar casos críticos al Administrador (HU-038 a HU-041).</p>
+
+                    <ul class="canales-soporte" aria-label="Canales de soporte">
+                        <li><span class="emoji" aria-hidden="true">🎫</span> <strong>Tickets</strong><small>Registra y sigue tu caso abajo</small></li>
+                        <li><span class="emoji" aria-hidden="true">❓</span> <strong>Preguntas frecuentes</strong><small>Respuestas inmediatas</small></li>
+                        <li><span class="emoji" aria-hidden="true">🔔</span> <strong>Notificaciones</strong><small>Avisos de respuesta y escalamiento</small></li>
+                    </ul>
+
+                    <h3><span class="emoji" aria-hidden="true">❓</span> Preguntas frecuentes</h3>
+                    <div class="faq-toolbar">
+                        <div class="search-bar">
+                            <label for="faq-buscar" class="sr-only">Buscar en preguntas frecuentes</label>
+                            <input type="search" id="faq-buscar" placeholder="Buscar en preguntas frecuentes...">
+                        </div>
+                        <div class="select-field">
+                            <label for="faq-categoria">Tema</label>
+                            <select id="faq-categoria">
+                                <option value="todas">Todos los temas</option>
+                                <option value="publicacion">Publicaciones</option>
+                                <option value="intercambios">Intercambios</option>
+                                <option value="verificacion">Verificación</option>
+                                <option value="impacto">Impacto y CO₂</option>
+                                <option value="cuenta">Cuenta y roles</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="faq-list" id="lista-faqs"></div>
+                </div>
+
+                <section aria-labelledby="titulo-tickets">
+                    <h2 id="titulo-tickets"><span class="emoji" aria-hidden="true">🎫</span> Bandeja de tickets e historial</h2>
+
+                    <!-- Búsqueda, filtro y orden por estado (HU-035) -->
+                    <div class="toolbar-tickets" role="group" aria-label="Filtros de la bandeja de tickets">
+                        <div class="search-bar">
+                            <label for="tk-buscar" class="sr-only">Buscar ticket</label>
+                            <input type="search" id="tk-buscar" placeholder="Buscar por código, asunto, usuario o empresa...">
+                        </div>
+                        <div class="select-field">
+                            <label for="tk-filtro-estado">Estado</label>
+                            <select id="tk-filtro-estado">
+                                <option value="todos">Todos los estados</option>
+                                <option value="abierto">Abierto (pendiente)</option>
+                                <option value="en_proceso">En atención</option>
+                                <option value="escalado">Escalado a Admin</option>
+                                <option value="resuelto">Resuelto</option>
+                            </select>
+                        </div>
+                        <div class="select-field">
+                            <label for="tk-filtro-prioridad">Prioridad</label>
+                            <select id="tk-filtro-prioridad">
+                                <option value="todos">Todas</option>
+                                <option value="alta">Alta</option>
+                                <option value="media">Media</option>
+                                <option value="baja">Baja</option>
+                            </select>
+                        </div>
+                        <div class="select-field">
+                            <label for="tk-orden">Ordenar por</label>
+                            <select id="tk-orden">
+                                <option value="recientes">Más recientes</option>
+                                <option value="antiguos">Más antiguos</option>
+                                <option value="estado">Estado</option>
+                                <option value="prioridad">Prioridad</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="tk-resumen" class="text-sm tk-resumen" aria-live="polite"></p>
+
+                    <ul id="lista-tickets" class="ticket-list"></ul>
+                </section>
+            </div>
+        </section>
+
+        <!-- MODAL: ABRIR NUEVO TICKET (HU-035 y HU-036) -->
+        <dialog id="dlg-nuevo-ticket" class="modal" aria-labelledby="dlg-nuevo-titulo">
+            <div class="modal-head">
+                <h2 id="dlg-nuevo-titulo"><span class="emoji" aria-hidden="true">📝</span> Abrir nuevo ticket de soporte</h2>
+                <button type="button" class="modal-close" data-cerrar aria-label="Cerrar formulario"><span aria-hidden="true">✕</span> Cerrar</button>
+            </div>
+            <div class="modal-body">
+                <form id="form-ticket" novalidate>
+                    <div class="cm-form-row">
+                        <div class="form-group">
+                            <label for="tck-categoria">Tipo de consulta o incidencia *</label>
+                            <select id="tck-categoria" required>
+                                <option value="Logística y recojo">Logística y recojo</option>
+                                <option value="Validación de empresa (RUC)">Validación de empresa (RUC)</option>
+                                <option value="Fichas técnicas y reportes ESG">Fichas técnicas y reportes ESG</option>
+                                <option value="Disputa comercial">Disputa comercial</option>
+                                <option value="Uso de la plataforma">Uso de la plataforma</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="tck-prioridad">Prioridad *</label>
+                            <select id="tck-prioridad">
+                                <option value="media">Media</option>
+                                <option value="alta">Alta</option>
+                                <option value="baja">Baja</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="tck-asunto">Asunto *</label>
+                        <input type="text" id="tck-asunto" required placeholder="Ej: Retraso en transporte para lote de acero">
+                        <span class="field-error" id="err-tck-asunto" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="tck-descripcion">Descripción detallada *</label>
+                        <textarea id="tck-descripcion" rows="4" required placeholder="Describe el problema, número de lote o fecha acordada..."></textarea>
+                        <span class="field-error" id="err-tck-descripcion" role="alert"></span>
+                    </div>
+                    <button type="submit" class="btn-primary block-btn">Enviar ticket de soporte</button>
+                </form>
+            </div>
+        </dialog>
+
+        <!-- MODAL: DETALLE, HISTORIAL, ESCALAMIENTO Y CONTEXTO (HU-036 a HU-041) -->
+        <dialog id="dlg-ticket" class="modal" aria-labelledby="dlg-ticket-titulo">
+            <div class="modal-head">
+                <h2 id="dlg-ticket-titulo"><span class="emoji" aria-hidden="true">🗂️</span> Detalle e historial del ticket</h2>
+                <button type="button" class="modal-close" data-cerrar aria-label="Cerrar detalle"><span aria-hidden="true">✕</span> Cerrar</button>
+            </div>
+            <div class="modal-body" id="dlg-ticket-body"></div>
+        </dialog>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p>
+    </footer>
+
+    <script src="../js/data.js"></script>
+    <script src="../js/rol.js"></script>
+    <script src="../js/comunicacion.js"></script>
+    <script src="../js/main.js"></script>
+    <script src="../js/ayuda.js"></script>
+</body>
+</html>

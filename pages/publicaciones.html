@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Mis Publicaciones - CircularMatch</title>
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#FFFFFF" stroke-width="2"/>
+    <path d="M7 12L10 15L17 8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+            <span>CircularMatch</span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button"
+                aria-expanded="false" aria-controls="menu-principal">
+            ☰ Menú
+        </button>
+        <nav class="nav" id="menu-principal" aria-label="Principal">
+            <a href="index.html">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="publicaciones.html" aria-current="page">Mis publicaciones</a>
+            <a href="impacto.html">Impacto</a>
+            <a href="ayuda.html">Ayuda</a>
+            <a href="admin.html" hidden>Admin</a>
+        </nav>
+        <div class="auth-buttons">
+            <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
+            <div class="user-profile">
+                <span class="avatar" aria-hidden="true">P</span>
+                <span class="user-name">Planta Norte S.A.C.</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido-principal" class="content-section" tabindex="-1">
+        <div class="section-header-row">
+            <div>
+                <h1><span class="emoji" aria-hidden="true">📦</span> Mis publicaciones y solicitudes</h1>
+                <p class="text-sm" id="subtitulo-rol-publicaciones">
+                    Gestiona tus lotes publicados, cambia estados en tiempo real, responde ofertas e invita receptores.
+                </p>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" id="btn-abrir-invitacion">
+                    ✉️ Invitar receptor a ofertar
+                </button>
+                <button type="button" class="btn-primary" id="btn-nueva-publicacion">
+                    ➕ Nueva publicación
+                </button>
+            </div>
+        </div>
+
+        <div id="aviso-rol-publicaciones" role="status" style="margin-bottom:1rem;"></div>
+        <div id="publicaciones-toast" class="cm-toast" role="status" aria-live="polite"></div>
+
+        <div class="table-container">
+            <table class="data-table">
+                <caption>📦 Lotes registrados por tu empresa y gestión de negociaciones</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Material</th>
+                        <th scope="col">Categoría</th>
+                        <th scope="col">Cantidad</th>
+                        <th scope="col">Condición</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Interés / Actividad</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-publicaciones"></tbody>
+            </table>
+        </div>
+
+        <div class="empty-state" id="publicaciones-vacio" hidden style="margin-top:1.5rem;">
+            <h2><span class="emoji" aria-hidden="true">🌱</span> Aún no has publicado subproductos</h2>
+            <p>Registra el primer excedente de tu planta para recibir solicitudes de empresas receptoras cercanas.</p>
+            <button type="button" class="btn-primary" id="btn-vacio-publicar">➕ Publicar mi primer material</button>
+        </div>
+
+        <!-- Historial de invitaciones enviadas (complemento de HU-006) -->
+        <section style="margin-top:2.5rem;" aria-labelledby="titulo-invitaciones">
+            <h2 id="titulo-invitaciones" style="font-size:1.35rem; margin-bottom:0.75rem;">
+                <span class="emoji" aria-hidden="true">✉️</span> Invitaciones enviadas a empresas receptoras
+            </h2>
+            <div id="lista-invitaciones"></div>
+        </section>
+    </main>
+
+    <!-- Modal: Crear o Editar publicación (HU-001 a HU-005, HU-011) -->
+    <dialog class="modal" id="modal-publicacion" aria-labelledby="modal-pub-titulo">
+        <div class="modal-head">
+            <h2 id="modal-pub-titulo">Publicar nuevo subproducto</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-pub" aria-label="Cerrar formulario">
+                ✕ Cerrar
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="form-publicacion" novalidate>
+                <input type="hidden" id="pub-id">
+
+                <div class="form-group">
+                    <label for="pub-nombre">Nombre del material / subproducto *</label>
+                    <input type="text" id="pub-nombre" required placeholder="Ej: Retazos de acero inoxidable 304">
+                    <span class="field-error" id="err-pub-nombre" role="alert"></span>
+                </div>
+
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="pub-categoria">Categoría *</label>
+                        <select id="pub-categoria" required aria-describedby="err-pub-categoria"></select>
+                        <span class="field-error" id="err-pub-categoria" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="pub-tipo">Tipo específico / Aleación / Resina *</label>
+                        <input type="text" id="pub-tipo" required placeholder="Ej: AISI 304, PET, Corrugado">
+                        <span class="field-error" id="err-pub-tipo" role="alert"></span>
+                    </div>
+                </div>
+
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="pub-cantidad">Cantidad disponible *</label>
+                        <input type="number" id="pub-cantidad" min="0.1" step="0.1" required placeholder="Ej: 850">
+                        <span class="field-error" id="err-pub-cantidad" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="pub-unidad">Unidad *</label>
+                        <select id="pub-unidad">
+                            <option value="kg">Kilogramos (kg)</option>
+                            <option value="t">Toneladas (t)</option>
+                            <option value="und">Unidades (und)</option>
+                            <option value="m3">Metros cúbicos (m³)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="pub-modalidad">Modalidad económica *</label>
+                        <select id="pub-modalidad">
+                            <option value="venta">Venta por unidad/kg</option>
+                            <option value="donacion">Donación (S/ 0.00)</option>
+                            <option value="consultar">Precio a consultar</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="grupo-pub-precio">
+                        <label for="pub-precio">Precio referencial (S/) *</label>
+                        <input type="number" id="pub-precio" min="0.01" step="0.01" placeholder="Ej: 2.50">
+                        <span class="field-error" id="err-pub-precio" role="alert"></span>
+                    </div>
+                </div>
+
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="pub-ubicacion">Ubicación / Distrito de planta *</label>
+                        <input type="text" id="pub-ubicacion" value="Los Olivos, Lima" required>
+                        <span class="field-error" id="err-pub-ubicacion" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="pub-horario">Horario de recojo *</label>
+                        <input type="text" id="pub-horario" value="Lunes a viernes, 8:00 a 17:00" required>
+                    </div>
+                </div>
+ <div class="form-group">
+                    <label for="pub-caract">Características técnicas (una por línea, formato "Nombre: valor")</label>
+                    <textarea id="pub-caract" rows="3" placeholder="Ej:&#10;Grado: AISI 304&#10;Espesor: 1.5 a 3 mm"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="pub-info">Especificaciones técnicas y condiciones de entrega *</label>
+                    <textarea id="pub-info" rows="3" required placeholder="Describe pureza, presentación (sacos, parihuelas, fardos), disponibilidad de montacargas..."></textarea>
+                    <span class="field-error" id="err-pub-info" role="alert"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="pub-pdf">Ficha técnica en PDF (opcional)</label>
+                    <input type="file" id="pub-pdf" accept="application/pdf,.pdf" aria-describedby="pub-pdf-hint err-pub-pdf">
+                    <small id="pub-pdf-hint" class="text-sm"></small>
+                    <span class="field-error" id="err-pub-pdf" role="alert"></span>
+                </div>
+                <span class="field-error" id="err-pub-general" role="alert"></span>
+
+                <div class="modal-acciones">
+                    <button type="button" class="btn-secondary" id="btn-cancelar-pub">Cancelar</button>
+                    <button type="submit" class="btn-primary" id="btn-guardar-pub">Registrar y publicar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Modal: Gestionar mensajes y coordinación de un lote (HU-009, HU-010) -->
+    <dialog class="modal" id="modal-gestion-lote" aria-labelledby="gestion-lote-titulo">
+        <div class="modal-head">
+            <h2 id="gestion-lote-titulo"><span class="emoji" aria-hidden="true">💬</span> Mensajes y coordinación del lote</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-gestion" aria-label="Cerrar ventana">
+                ✕ Cerrar
+            </button>
+        </div>
+        <div class="modal-body" id="gestion-lote-cuerpo"></div>
+    </dialog>
+
+    <!-- Modal: Invitar empresa receptora a ofertar (complemento de HU-006) -->
+    <dialog class="modal" id="modal-invitar" aria-labelledby="invitar-titulo">
+        <div class="modal-head">
+            <h2 id="invitar-titulo"><span class="emoji" aria-hidden="true">✉️</span> Invitar empresa receptora a ofertar</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-invitar" aria-label="Cerrar invitación">
+                ✕ Cerrar
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="form-invitar" novalidate>
+                <div class="form-group">
+                    <label for="inv-material">Selecciona tu lote publicado *</label>
+                    <select id="inv-material" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="inv-empresa">Empresa receptora verificada *</label>
+                    <select id="inv-empresa" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="inv-mensaje">Mensaje de invitación *</label>
+                    <textarea id="inv-mensaje" rows="3" required placeholder="Hola, contamos con este lote disponible cerca de su planta y nos gustaría recibir su propuesta..."></textarea>
+                    <span class="field-error" id="err-inv-mensaje" role="alert"></span>
+                </div>
+                <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
+                    <button type="button" class="btn-secondary" id="btn-cancelar-inv">Cancelar</button>
+                    <button type="submit" class="btn-primary">Enviar invitación</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+       <!-- Modal: Empresas interesadas por tipo y cercanía (HU-006) -->
+    <dialog class="modal" id="modal-coincidencias" aria-labelledby="coincidencias-titulo">
+        <div class="modal-head">
+            <h2 id="coincidencias-titulo"><span class="emoji" aria-hidden="true">🤝</span> Empresas interesadas en tu material</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-coincidencias" aria-label="Cerrar coincidencias">
+                ✕ Cerrar
+            </button>
+        </div>
+        <div class="modal-body" id="coincidencias-cuerpo"></div>
+    </dialog>
+
+    <footer class="footer">
+        <p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p>
+    </footer>
+
+    <script src="../js/data.js"></script>
+    <script src="../js/rol.js"></script>
+    <script src="../js/comunicacion.js"></script>
+    <script src="../js/main.js"></script>
+    <script src="../js/publicaciones.js"></script>
+</body>
+</html>

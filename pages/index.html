@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>CircularMatch - Economía Circular B2B</title>
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#FFFFFF" stroke-width="2"/>
+    <path d="M7 12L10 15L17 8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+            <span>CircularMatch</span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button"
+                aria-expanded="false" aria-controls="menu-principal">
+            ☰ Menú
+        </button>
+        <nav class="nav" id="menu-principal" aria-label="Principal">
+            <a href="index.html" aria-current="page">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="publicaciones.html">Mis publicaciones</a>
+            <a href="impacto.html">Impacto</a>
+            <a href="ayuda.html">Ayuda</a>
+            <a href="admin.html" hidden>Admin</a>
+        </nav>
+        <div class="auth-buttons">
+            <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
+            <div class="user-profile">
+                <span class="avatar" aria-hidden="true">P</span>
+                <span class="user-name">Planta Norte S.A.C.</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido-principal" tabindex="-1">
+        <section class="hero" aria-labelledby="hero-titulo">
+            <div class="hero-content">
+                <p class="badge"><span class="emoji" aria-hidden="true">🌱</span> Economía circular B2B en el Perú</p>
+                <h1 id="hero-titulo">Conectamos tus residuos industriales con nuevos recursos</h1>
+                <p>Conecta tus excedentes y mermas de producción con empresas receptoras en tu misma zona, optimizando ingresos y evitando el relleno sanitario.</p>
+                <div class="hero-actions">
+                    <a href="catalogo.html" class="btn-primary"><span class="emoji" aria-hidden="true">🔍</span> Explorar catálogo</a>
+                    <a href="publicaciones.html" class="btn-secondary"><span class="emoji" aria-hidden="true">📦</span> Publicar material</a>
+                </div>
+                <div class="stats" aria-label="Indicadores de la plataforma">
+                    <div class="stat-item">
+                        <strong><span class="emoji" aria-hidden="true">♻️</span> +30%</strong>
+                        <span>Meta de reutilización en el primer año</span>
+                    </div>
+                    <div class="stat-item">
+                        <strong><span class="emoji" aria-hidden="true">✅</span> RUC</strong>
+                        <span>Cada empresa validada con su RUC</span>
+                    </div>
+                    <div class="stat-item">
+                        <strong><span class="emoji" aria-hidden="true">🌍</span> CO₂</strong>
+                        <span>Impacto calculado por cada lote</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hero-calculator">
+                <div class="calculator-card">
+                    <h2><span class="emoji" aria-hidden="true">📊</span> Calculadora de impacto</h2>
+                    <p class="subtitle">Estima las emisiones evitadas según tu residuo</p>
+                    <form id="calculadora-form" novalidate>
+                        <div class="form-group">
+                            <label for="material">Tipo de subproducto</label>
+                            <select id="material" name="material">
+                                <option value="2.10">Metales (2.10 t CO₂e/t)</option>
+                                <option value="1.53">Plásticos (1.53 t CO₂e/t)</option>
+                                <option value="0.45">Madera (0.45 t CO₂e/t)</option>
+                                <option value="0.85">Cartón y papel (0.85 t CO₂e/t)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="toneladas">Cantidad mensual (toneladas)</label>
+                            <input type="number" id="toneladas" name="toneladas"
+                                   value="10" min="0.1" max="10000" step="0.1" required
+                                   aria-describedby="toneladas-ayuda toneladas-error">
+                            <span class="field-hint" id="toneladas-ayuda">Ingresa entre 0.1 y 10,000 toneladas.</span>
+                            <span class="field-error" id="toneladas-error" role="alert"></span>
+                        </div>
+                    </form>
+                    <div class="result-box" aria-live="polite" aria-atomic="true">
+                        <span class="result-label"><span class="emoji" aria-hidden="true">♻️</span> Reducción estimada de CO₂</span>
+                        <div class="result-value" id="resultado-co2">21.0 t CO₂e</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="how-it-works" aria-labelledby="como-funciona-titulo">
+            <h2 id="como-funciona-titulo"><span class="emoji" aria-hidden="true">🔄</span> ¿Cómo funciona CircularMatch?</h2>
+            <ol class="steps">
+                <li class="step">
+                    <div class="step-icon" aria-hidden="true">
+                        <img src="../assets/icons/registrar.svg" alt="" width="48" height="48">
+                    </div>
+                    <h3><span class="emoji" aria-hidden="true">🏢</span> 1. Registra tu empresa</h3>
+                    <p>Completa la verificación corporativa de tu planta para operar en un entorno B2B seguro.</p>
+                </li>
+                <li class="step">
+                    <div class="step-icon" aria-hidden="true">
+                        <img src="../assets/icons/buscar.svg" alt="" width="48" height="48">
+                    </div>
+                    <h3><span class="emoji" aria-hidden="true">🔎</span> 2. Publica o busca lotes</h3>
+                    <p>Sube la ficha técnica de tus subproductos o filtra materiales por radio de cercanía y tipo.</p>
+                </li>
+                <li class="step">
+                    <div class="step-icon" aria-hidden="true">
+                        <img src="../assets/icons/coordinar.svg" alt="" width="48" height="48">
+                    </div>
+                    <h3><span class="emoji" aria-hidden="true">🤝</span> 3. Negocia y coordina</h3>
+                    <p>Acuerda el precio, condiciones de carga y fecha de retiro directamente con la contraparte.</p>
+                </li>
+                <li class="step">
+                    <div class="step-icon" aria-hidden="true">
+                        <img src="../assets/icons/medir.svg" alt="" width="48" height="48">
+                    </div>
+                    <h3><span class="emoji" aria-hidden="true">📈</span> 4. Mide tu impacto</h3>
+                    <p>Genera reportes trazables de toneladas desviadas de relleno sanitario y huella de carbono evitada.</p>
+                </li>
+            </ol>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p>
+    </footer>
+
+    <script src="../js/data.js"></script>
+    <script src="../js/rol.js"></script>
+    <script src="../js/comunicacion.js"></script>
+    <script src="../js/main.js"></script>
+</body>
+</html>

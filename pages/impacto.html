@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Impacto Ambiental - CircularMatch</title>
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#FFFFFF" stroke-width="2"/>
+    <path d="M7 12L10 15L17 8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+            <span>CircularMatch</span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button"
+                aria-expanded="false" aria-controls="menu-principal">
+            ☰ Menú
+        </button>
+        <nav class="nav" id="menu-principal" aria-label="Principal">
+            <a href="index.html">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="publicaciones.html">Mis publicaciones</a>
+            <a href="impacto.html" aria-current="page">Impacto</a>
+            <a href="ayuda.html">Ayuda</a>
+            <a href="admin.html" hidden>Admin</a>
+        </nav>
+        <div class="auth-buttons">
+            <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
+            <div class="user-profile">
+                <span class="avatar" aria-hidden="true">P</span>
+                <span class="user-name">Planta Norte S.A.C.</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido-principal" class="content-section" tabindex="-1">
+        <div class="section-header-row">
+            <div>
+                <h1><span class="emoji" aria-hidden="true">🌍</span> Panel de impacto ambiental</h1>
+                <p class="text-sm" id="subtitulo-impacto-empresa">
+                    Indicadores acumulados de economía circular y trazabilidad ESG de tu operación.
+                </p>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" id="btn-exportar-impacto-csv">
+                    ⬇️ Exportar reporte ESG (CSV)
+                </button>
+                <button type="button" class="btn-secondary" id="btn-imprimir-impacto">
+                    🖨️ Descargar reporte (PDF)
+                </button>
+            </div>
+        </div>
+
+        <div id="impacto-toast" class="cm-toast" role="status" aria-live="polite"></div>
+
+        <!-- Filtros del panel de impacto (HU-026) -->
+        <section class="compare-bar" aria-label="Filtros de reporte ambiental">
+            <div class="select-field">
+                <label for="filtro-impacto-categoria">Categoría de material:</label>
+                <select id="filtro-impacto-categoria">
+                    <option value="todas">Todas las categorías</option>
+                </select>
+            </div>
+            <div class="select-field">
+                <label for="filtro-impacto-estado">Estado de lotes:</label>
+                <select id="filtro-impacto-estado">
+                    <option value="todos">Todos los estados</option>
+                    <option value="cerrado">Solo cerrados / entregados</option>
+                    <option value="activos">Disponibles y en negociación</option>
+                </select>
+            </div>
+              <div class="select-field">
+                <label for="filtro-impacto-texto">Buscar:</label>
+                <input type="search" id="filtro-impacto-texto" placeholder="Material, empresa o destino...">
+            </div>
+            <button type="button" class="btn-text" id="btn-limpiar-impacto">Limpiar filtros</button>
+        </section>
+        
+
+        <!-- KPIs dinámicos (HU-025, HU-031, HU-033) -->
+        <ul class="dashboard-grid" id="grid-kpis-impacto" aria-label="Indicadores clave de impacto">
+            <li class="kpi-card">
+                <span class="kpi-icon" aria-hidden="true">♻️</span>
+                <div class="kpi-data">
+                    <span class="kpi-title">Materiales revalorizados</span>
+                    <strong class="kpi-value" id="kpi-toneladas">0.0 t</strong>
+                    <span class="kpi-trend positive" id="kpi-toneladas-sub">Calculando lotes...</span>
+                </div>
+            </li>
+            <li class="kpi-card">
+                <span class="kpi-icon" aria-hidden="true">🌍</span>
+                <div class="kpi-data">
+                    <span class="kpi-title">Huella de carbono evitada</span>
+                    <strong class="kpi-value" id="kpi-co2">0.0 t CO₂e</strong>
+                    <span class="kpi-trend positive" id="kpi-co2-sub">Factores IPCC / EPA</span>
+                </div>
+            </li>
+            <li class="kpi-card">
+                <span class="kpi-icon" aria-hidden="true">🤝</span>
+                <div class="kpi-data">
+                    <span class="kpi-title">Transacciones y lotes</span>
+                    <strong class="kpi-value" id="kpi-lotes">0</strong>
+                    <span class="kpi-trend" id="kpi-lotes-sub">En el catálogo activo</span>
+                </div>
+            </li>
+            <li class="kpi-card">
+                <span class="kpi-icon" aria-hidden="true">💰</span>
+                <div class="kpi-data">
+                    <span class="kpi-title">Valor económico circular</span>
+                    <strong class="kpi-value" id="kpi-valor">S/ 0</strong>
+                    <span class="kpi-trend positive" id="kpi-valor-sub">Ingresos y ahorro estimado</span>
+                </div>
+            </li>
+        </ul>
+
+        <!-- Desglose por categoría (HU-027, HU-032) -->
+        <section style="margin-top:2.5rem;" aria-labelledby="titulo-desglose-impacto">
+            <h2 id="titulo-desglose-impacto" style="font-size:1.35rem; margin-bottom:0.75rem;">
+                <span class="emoji" aria-hidden="true">🗂️</span> Desglose por categoría de subproducto
+            </h2>
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Toneladas desviadas de relleno sanitario y emisiones evitadas por categoría</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Categoría</th>
+                            <th scope="col">Factor emisión (t CO₂e/t)</th>
+                            <th scope="col">Lotes</th>
+                            <th scope="col">Masa equivalente (t)</th>
+                            <th scope="col">CO₂ evitado (t CO₂e)</th>
+                            <th scope="col">Participación</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-desglose-impacto"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Trazabilidad de certificados ESG (HU-028, HU-034) -->
+        <section style="margin-top:2.5rem;" aria-labelledby="titulo-trazabilidad-impacto">
+            <h2 id="titulo-trazabilidad-impacto" style="font-size:1.35rem; margin-bottom:0.75rem;">
+                <span class="emoji" aria-hidden="true">🧾</span> Detalle trazable de lotes y certificados ESG
+            </h2>
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Registro auditado de materiales revalorizados y constancias ambientales</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Material</th>
+                            <th scope="col">Empresa oferente</th>
+                            <th scope="col">Cantidad</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">CO₂ evitado</th>
+                            <th scope="col">Constancia</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-trazabilidad-impacto"></tbody>
+                </table>
+            </div>
+        </section>
+         <!-- Seguimiento de entregas (HU-029) -->
+        <section style="margin-top:2.5rem;" aria-labelledby="titulo-entregas-impacto">
+            <h2 id="titulo-entregas-impacto" style="font-size:1.35rem; margin-bottom:0.75rem;">
+                <span class="emoji" aria-hidden="true">🚚</span> Seguimiento de entregas
+            </h2>
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Entregas coordinadas y confirmadas, asociadas a cada material</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Material</th>
+                            <th scope="col">Cantidad</th>
+                            <th scope="col">Recojo programado</th>
+                            <th scope="col">Entrega confirmada</th>
+                            <th scope="col">Estado de la entrega</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-entregas-impacto"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal: Vista previa de Certificado ESG individual (HU-034) -->
+    <dialog class="modal" id="modal-certificado-esg" aria-labelledby="cert-esg-titulo">
+        <div class="modal-head">
+            <h2 id="cert-esg-titulo"><span class="emoji" aria-hidden="true">🏅</span> Constancia de Trazabilidad Circular (ESG)</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-cert" aria-label="Cerrar constancia">
+                ✕ Cerrar
+            </button>
+        </div>
+        <div class="modal-body" id="cert-esg-cuerpo"></div>
+    </dialog>
+
+    <footer class="footer">
+        <p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p>
+    </footer>
+
+    <script src="../js/data.js"></script>
+    <script src="../js/rol.js"></script>
+    <script src="../js/comunicacion.js"></script>
+    <script src="../js/main.js"></script>
+    <script src="../js/impacto.js"></script>
+</body>
+</html>
