@@ -9,6 +9,8 @@
 - Estados no dependen solo del color (subrayado, íconos, texto)
    ========================================================== */
 
+[hidden] { display: none !important; }
+
 /* ---------- Fuentes locales (Inter) ---------- */
 @font-face {
     font-family: 'Inter';
@@ -422,6 +424,7 @@ main:focus {
 .form-group input[type="text"],
 .form-group input[type="date"],
 .form-group input[type="email"],
+.form-group input[type="password"],
 .form-group input[type="file"],
 .form-group textarea {
     width: 100%;
@@ -1314,6 +1317,13 @@ dialog.modal::backdrop {
     margin-bottom: 0.5rem;
 }
 
+.ficha-empresa-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
 .lista-simple {
     list-style: disc inside;
 }
@@ -1696,7 +1706,6 @@ p { text-wrap: pretty; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .tag-status.neutral { background: #ECEFF1; color: #37474F; }
 .tag-status.danger { background: var(--danger-bg); color: var(--danger-text); }
-.tag-status.escalado { background: #EDE7F6; color: #4527A0; }
 .tag-status.pendiente { background: #FFF8E1; color: #7A4100; }
 
 /* Tablas */
@@ -1752,13 +1761,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 .ticket-card { padding: var(--space-3); background: var(--bg-white); border: 1px solid var(--border-color); border-left: 5px solid var(--border-color); }
 .ticket-card[data-estado="abierto"] { border-left-color: #F5A524; }
 .ticket-card[data-estado="en_proceso"] { border-left-color: var(--trust-blue); }
-.ticket-card[data-estado="escalado"] { border-left-color: #4527A0; }
 .ticket-card[data-estado="resuelto"] { border-left-color: var(--primary-green); }
 .ticket-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); }
 .ticket-meta { margin: 0.25rem 0 0; color: var(--text-muted); }
 .ticket-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: var(--space-2); }
 .ticket-nota { margin-top: 0.5rem; }
-.ticket-nota-escalado { border-left-color: #4527A0; }
 .ticket-usuario { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1); padding: 0.75rem 1rem; margin: var(--space-2) 0; background: var(--info-bg); border-radius: var(--radius-md); }
 .ticket-usuario-label { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
 .timeline { list-style: none; margin: 0 0 var(--space-2); padding: 0 0 0 1rem; border-left: 2px solid var(--border-color); display: grid; gap: var(--space-2); }
@@ -1982,6 +1989,39 @@ main { animation: cm-page-in 0.55s var(--ease) both; }
     50%  { transform: scale(1.08); color: var(--primary-green); text-shadow: 0 6px 18px rgba(14, 122, 65, 0.35); }
     100% { transform: scale(1); }
 }
+
+.registration-card {
+    max-width: 860px;
+    margin: 2rem auto;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+    border-radius: 16px;
+    background: var(--glass-bg, #fff);
+    box-shadow: var(--shadow-lift, 0 8px 28px rgba(11, 58, 130, 0.12));
+}
+.registration-card .page-header { margin-bottom: 1.5rem; }
+.auth-page { display: grid; place-items: center; }
+.auth-card { width: min(100% - 2rem, 560px); margin: 2rem auto; }
+.auth-logo { display: inline-flex; margin-bottom: 1.5rem; color: var(--primary-blue); font-size: 1.35rem; font-weight: 800; text-decoration: none; }
+.auth-register-link { margin-top: 1.25rem; text-align: center; }
+.demo-access { margin-top: 1.5rem; padding: 1rem; border: 1px solid var(--border, #757575); border-radius: 10px; }
+.demo-access summary { cursor: pointer; font-weight: 600; }
+.demo-access ul { padding-left: 1.25rem; }
+.demo-access li { margin-top: 0.4rem; overflow-wrap: anywhere; }
+.cm-role-label { color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
+.user-profile > .btn-text { padding: 0.3rem 0.5rem; white-space: nowrap; }
+.staff-permissions {
+    display: grid;
+    gap: 0.65rem;
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid var(--border, #757575);
+    border-radius: 10px;
+}
+.staff-permissions[hidden] { display: none; }
+.staff-permissions label { display: flex; align-items: flex-start; gap: 0.55rem; }
+.staff-permissions input { min-width: 1.15rem; min-height: 1.15rem; }
+.support-response { display: grid; gap: 0.65rem; margin-top: 1rem; }
+.support-response .btn-secondary { justify-self: start; }
 
 @media (max-width: 768px) {
     .user-name { max-width: 7rem; }

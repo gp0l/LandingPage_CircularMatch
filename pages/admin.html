@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0B3A82">
     <title>Panel de Administración - CircularMatch</title>
+    <script src="../js/auth.js"></script>
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../css/styles.css">
 </head>
@@ -29,7 +30,9 @@
             <a href="publicaciones.html">Mis publicaciones</a>
             <a href="impacto.html">Impacto</a>
             <a href="ayuda.html">Ayuda</a>
-            <a href="admin.html" aria-current="page">Admin</a>
+            <a href="registro.html">Registro</a>
+            <a href="soporte.html" hidden>Soporte Técnico</a>
+            <a href="admin.html" aria-current="page">Administración</a>
         </nav>
         <div class="auth-buttons">
             <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
@@ -40,10 +43,10 @@
         </div>
     </header>
 
-    <main id="contenido-principal" class="content-section" tabindex="-1">
+    <main id="contenido-principal" class="content-section" tabindex="-1" hidden>
         <div class="page-header">
             <h1>Panel de Administración del Sistema</h1>
-            <p class="text-sm">Gestión centralizada de cuentas corporativas, verificación B2B, categorías de materiales, parámetros globales y auditoría (HU-042 a HU-048).</p>
+            <p class="text-sm">Gestión centralizada de cuentas corporativas, verificación B2B, categorías de materiales, parámetros globales y auditoría.</p>
         </div>
 
         <div id="admin-toast" class="cm-toast" role="status" aria-live="polite"></div>
@@ -51,19 +54,19 @@
         <!-- Tabs de administración -->
         <div class="tabs" role="tablist" aria-label="Módulos de administración">
             <button type="button" role="tab" class="tab active" aria-selected="true" data-admin-tab="usuarios">
-                1. Usuarios y Roles (HU-042/043)
+                1. Usuarios y Roles
             </button>
             <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="empresas">
-                2. Verificación Empresas (HU-046)
+                2. Verificación Empresas
             </button>
             <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="categorias">
-                3. Categorías y CO₂ (HU-044)
+                3. Categorías y CO₂
             </button>
             <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="config">
-                4. Parámetros y Auditoría (HU-047/048)
+                4. Configuraciones generales y auditoría
             </button>
               <button type="button" role="tab" class="tab" aria-selected="false" data-admin-tab="publicaciones">
-                5. Publicaciones (HU-045)
+                5. Publicaciones
             </button>
         </div>
 
@@ -88,21 +91,33 @@
                     <div class="cm-form-row">
                         <div class="form-group">
                             <label for="usr-correo">Correo *</label>
-                            <input type="email" id="usr-correo" required>
+                            <input type="email" id="usr-correo" autocomplete="email" required>
                             <span class="field-error" id="err-usr-correo" role="alert"></span>
                         </div>
                         <div class="form-group">
                             <label for="usr-rol">Rol *</label>
                             <select id="usr-rol">
-                                <option value="generador">Generador (Oferente)</option>
-                                <option value="receptor">Receptor (Comprador)</option>
+                                <option value="comprador">Vendedor</option>
+                                <option value="receptor">Receptor</option>
                                 <option value="soporte">Soporte técnico</option>
                                 <option value="admin">Administrador</option>
                             </select>
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label for="usr-password">Contraseña inicial</label>
+                        <input type="password" id="usr-password" autocomplete="new-password" minlength="10" aria-describedby="usr-password-ayuda">
+                        <span class="field-hint" id="usr-password-ayuda">Obligatoria al crear una cuenta. Déjala vacía al editar para conservar la contraseña actual; mínimo 10 caracteres.</span>
+                        <span class="field-error" id="err-usr-password" role="alert"></span>
+                    </div>
+                    <fieldset id="usr-permisos-internos" class="staff-permissions" hidden>
+                        <legend>Verificación y permisos del personal</legend>
+                        <label><input type="checkbox" id="usr-verificado"> Cuenta de personal verificada</label>
+                        <label><input type="checkbox" id="usr-permiso-admin"> Puede administrar y verificar empresas</label>
+                        <label><input type="checkbox" id="usr-permiso-soporte"> Puede atender incidencias técnicas</label>
+                    </fieldset>
                     <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-                        <button type="submit" class="btn-primary" id="btn-guardar-usuario">Crear cuenta</button>
+                        <button type="submit" class="btn-primary" id="btn-guardar-usuario">Crear</button>
                         <button type="button" class="btn-secondary" id="btn-cancelar-usuario" hidden>Cancelar edición</button>
                     </div>
                 </form>
@@ -201,7 +216,7 @@
         <section id="panel-admin-config" hidden>
             <div class="support-grid">
                 <div class="calculator-card" style="padding:1.5rem;">
-                    <h2 style="font-size:1.25rem; margin-bottom:0.75rem;">Parámetros operativos (HU-048)</h2>
+                    <h2 style="font-size:1.25rem; margin-bottom:0.75rem;">Configuraciones generales</h2>
                     <form id="form-admin-config" novalidate>
                         <div class="form-group">
                             <label for="cfg-radio-max">Radio máximo de búsqueda en catálogo (km)</label>
@@ -224,7 +239,7 @@
                 </div>
 
                 <div>
-                    <h2 style="font-size:1.25rem; margin-bottom:0.75rem;">Bitácora de auditoría del sistema (HU-047)</h2>
+                    <h2 style="font-size:1.25rem; margin-bottom:0.75rem;">Bitácora de auditoría del sistema</h2>
                     <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem;" role="group" aria-label="Filtros de la bitácora">
                         <div class="select-field">
                             <label for="aud-usuario">Usuario:</label>
@@ -292,6 +307,11 @@
                     <span class="field-error" id="err-emp-nombre" role="alert"></span>
                 </div>
                 <div class="form-group">
+                    <label for="emp-ruc">RUC *</label>
+                    <input type="text" id="emp-ruc" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required aria-describedby="err-emp-ruc">
+                    <span class="field-error" id="err-emp-ruc" role="alert"></span>
+                </div>
+                <div class="form-group">
                     <label for="emp-rubro">Rubro</label>
                     <input type="text" id="emp-rubro">
                 </div>
@@ -310,6 +330,13 @@
                 <button type="submit" class="btn-primary">Guardar cambios</button>
             </form>
         </div>
+    </dialog>
+    <dialog class="modal" id="modal-detalle-usuario" aria-labelledby="detalle-usuario-titulo">
+        <div class="modal-head">
+            <h2 id="detalle-usuario-titulo">Información de usuario</h2>
+            <button type="button" class="modal-close" id="btn-cerrar-detalle-usuario" aria-label="Cerrar información de usuario">Cerrar</button>
+        </div>
+        <div class="modal-body" id="detalle-usuario-cuerpo"></div>
     </dialog>
     <footer class="footer">
         <p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p>

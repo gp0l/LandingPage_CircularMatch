@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Soporte Técnico - CircularMatch</title>
+    <script src="../js/auth.js"></script>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="icon" href="../favicon.ico" sizes="any">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio"><span>CircularMatch</span></a>
+        <nav class="nav" aria-label="Principal">
+            <a href="index.html">Inicio</a>
+            <a href="soporte.html" aria-current="page">Soporte Técnico</a>
+            <a href="admin.html" hidden>Administración</a>
+        </nav>
+        <div class="user-profile"><span class="avatar" aria-hidden="true">ST</span><span class="user-name">Equipo de Soporte Técnico</span></div>
+    </header>
+    <main id="contenido-principal" class="content-section" tabindex="-1" hidden>
+        <div class="page-header">
+            <h1>Soporte Técnico</h1>
+            <p>El personal de Soporte Técnico gestiona y resuelve los tickets enviados desde Ayuda.</p>
+        </div>
+        <div id="soporte-alerta" class="cm-toast" role="status" aria-live="polite"></div>
+        <section aria-labelledby="incidencias-titulo">
+            <h2 id="incidencias-titulo">Gestión de tickets</h2>
+            <p id="soporte-resumen" class="text-sm" aria-live="polite"></p>
+            <ul id="lista-incidencias" class="ticket-list"></ul>
+        </section>
+    </main>
+    <footer class="footer"><p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p></footer>
+    <script src="../js/data.js"></script>
+    <script src="../js/rol.js"></script>
+    <script src="../js/main.js"></script>
+    <script src="../js/soporte.js"></script>
+</body>
+</html>

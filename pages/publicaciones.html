@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0B3A82">
     <title>Mis Publicaciones - CircularMatch</title>
+    <script src="../js/auth.js"></script>
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../css/styles.css">
 </head>
@@ -29,7 +30,9 @@
             <a href="publicaciones.html" aria-current="page">Mis publicaciones</a>
             <a href="impacto.html">Impacto</a>
             <a href="ayuda.html">Ayuda</a>
-            <a href="admin.html" hidden>Admin</a>
+            <a href="registro.html">Registro</a>
+            <a href="soporte.html" hidden>Soporte Técnico</a>
+            <a href="admin.html" hidden>Administración</a>
         </nav>
         <div class="auth-buttons">
             <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
@@ -49,6 +52,7 @@
                 </p>
             </div>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <a href="catalogo.html" class="btn-secondary">Explorar catálogo central</a>
                 <button type="button" class="btn-secondary" id="btn-abrir-invitacion">
                     ✉️ Invitar receptor a ofertar
                 </button>
@@ -63,7 +67,7 @@
 
         <div class="table-container">
             <table class="data-table">
-                <caption>📦 Lotes registrados por tu empresa y gestión de negociaciones</caption>
+                <caption>📦 Lotes publicados por tu cuenta y gestión de negociaciones</caption>
                 <thead>
                     <tr>
                         <th scope="col">Material</th>
@@ -79,19 +83,12 @@
             </table>
         </div>
 
-        <div class="empty-state" id="publicaciones-vacio" hidden style="margin-top:1.5rem;">
-            <h2><span class="emoji" aria-hidden="true">🌱</span> Aún no has publicado subproductos</h2>
-            <p>Registra el primer excedente de tu planta para recibir solicitudes de empresas receptoras cercanas.</p>
-            <button type="button" class="btn-primary" id="btn-vacio-publicar">➕ Publicar mi primer material</button>
-        </div>
-
-        <!-- Historial de invitaciones enviadas (complemento de HU-006) -->
-        <section style="margin-top:2.5rem;" aria-labelledby="titulo-invitaciones">
-            <h2 id="titulo-invitaciones" style="font-size:1.35rem; margin-bottom:0.75rem;">
-                <span class="emoji" aria-hidden="true">✉️</span> Invitaciones enviadas a empresas receptoras
-            </h2>
-            <div id="lista-invitaciones"></div>
+        <section id="entregas-recepcion" aria-labelledby="titulo-entregas-recepcion" hidden style="margin-top:2rem;">
+            <h2 id="titulo-entregas-recepcion">Seguimiento de recojos y entregas</h2>
+            <p class="text-sm">Registra el recojo cuando se haya realizado. Después confirma la recepción y registra aquí el destino informado.</p>
+            <div id="lista-entregas-recepcion"></div>
         </section>
+
     </main>
 
     <!-- Modal: Crear o Editar publicación (HU-001 a HU-005, HU-011) -->
@@ -174,8 +171,8 @@
                     <textarea id="pub-caract" rows="3" placeholder="Ej:&#10;Grado: AISI 304&#10;Espesor: 1.5 a 3 mm"></textarea>
                 </div>
                 <div class="form-group">
-                    <label for="pub-info">Especificaciones técnicas y condiciones de entrega *</label>
-                    <textarea id="pub-info" rows="3" required placeholder="Describe pureza, presentación (sacos, parihuelas, fardos), disponibilidad de montacargas..."></textarea>
+                    <label for="pub-info">Condiciones de carga (opcional)</label>
+                    <textarea id="pub-info" rows="3" placeholder="Describe el equipo disponible para cargar el material y los requisitos para el retiro."></textarea>
                     <span class="field-error" id="err-pub-info" role="alert"></span>
                 </div>
 

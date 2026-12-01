@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Iniciar sesión - CircularMatch</title>
+    <script src="../js/auth.js"></script>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="icon" href="../favicon.ico" sizes="any">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+    <main id="contenido-principal" class="content-section auth-page" tabindex="-1">
+        <section class="registration-card auth-card" aria-labelledby="login-titulo">
+            <a href="../index.html" class="logo auth-logo" aria-label="CircularMatch">
+                <span>CircularMatch</span>
+            </a>
+            <div class="page-header">
+                <h1 id="login-titulo">Inicia sesión</h1>
+                <p>Ingresa para acceder a CircularMatch. Las áreas de Administración y Soporte requieren permisos verificados.</p>
+            </div>
+            <div id="login-mensaje" class="cm-toast" role="status" aria-live="polite"></div>
+            <form id="form-login" novalidate>
+                <div class="form-group">
+                    <label for="login-correo">Correo electrónico</label>
+                    <input id="login-correo" name="correo" type="email" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-contrasena">Contraseña</label>
+                    <input id="login-contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn-primary block-btn">Iniciar sesión</button>
+            </form>
+            <p class="auth-register-link">¿Aún no tienes cuenta? <a href="registro.html">Registra tu empresa</a>.</p>
+            <details class="demo-access">
+                <summary>Credenciales de demostración</summary>
+                <ul>
+                    <li>Vendedor: acumpen@plantanorte.pe / VendedorDemo26!</li>
+                    <li>Receptor: vparedes@ecoplast.pe / ReceptorDemo26!</li>
+                    <li>Administración: admin@circularmatch.pe / AdminDemo26!</li>
+                    <li>Soporte: soporte@circularmatch.pe / SoporteDemo26!</li>
+                </ul>
+                <p class="text-sm">Son cuentas de prueba del prototipo, no deben usarse en producción.</p>
+            </details>
+        </section>
+    </main>
+    <footer class="footer"><p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p></footer>
+    <script src="../js/login.js"></script>
+</body>
+</html>

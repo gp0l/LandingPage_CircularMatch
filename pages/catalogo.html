@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0B3A82">
-    <title>Catálogo de Materiales - CircularMatch</title>
+    <title>Catálogo Central de Materiales - CircularMatch</title>
+    <script src="../js/auth.js"></script>
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../css/styles.css">
 </head>
@@ -29,7 +30,9 @@
             <a href="publicaciones.html">Mis publicaciones</a>
             <a href="impacto.html">Impacto</a>
             <a href="ayuda.html">Ayuda</a>
-            <a href="admin.html" hidden>Admin</a>
+            <a href="registro.html">Registro</a>
+            <a href="soporte.html" hidden>Soporte Técnico</a>
+            <a href="admin.html" hidden>Administración</a>
         </nav>
         <div class="auth-buttons">
             <button class="btn-icon" type="button" aria-label="Notificaciones">🔔</button>
@@ -42,7 +45,8 @@
 
     <main id="contenido-principal" class="content-section" tabindex="-1">
         <div class="section-header">
-            <h1><span class="emoji" aria-hidden="true">🛒</span> Catálogo de subproductos disponibles</h1>
+            <h1><span class="emoji" aria-hidden="true">🛒</span> Catálogo central de materiales</h1>
+            <p class="text-sm">Consulta los lotes publicados, incluidos los disponibles, en negociación y entregados.</p>
             <form class="search-bar" role="search" id="form-buscar">
                 <label for="buscador" class="sr-only">Buscar materiales</label>
                 <input type="search" id="buscador" name="q"
@@ -117,8 +121,8 @@
                 <ul class="products-grid" id="grid-catalogo" aria-label="Listado de materiales"></ul>
 
                 <div class="empty-state" id="catalogo-vacio" hidden>
-                    <h2><span class="emoji" aria-hidden="true">🔎</span> No encontramos materiales con esos criterios</h2>
-                    <p>Prueba ampliando el radio de distancia o quitando alguno de los filtros activos.</p>
+                    <h2 id="catalogo-vacio-titulo"><span class="emoji" aria-hidden="true">🔎</span> No encontramos materiales con esos criterios</h2>
+                    <p id="catalogo-vacio-mensaje">Prueba ampliando el radio de distancia o quitando alguno de los filtros activos.</p>
                     <button type="button" class="btn-primary" id="btn-reset-vacio">Mostrar todos los materiales</button>
                 </div>
             </div>

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0B3A82">
     <title>Ayuda y Soporte - CircularMatch</title>
-    <meta name="description" content="Centro de soporte, bandeja de atención de tickets, historial de respuestas y escalamiento.">
+    <meta name="description" content="Centro de soporte, consulta de preguntas frecuentes y seguimiento de tickets.">
+    <script src="../js/auth.js"></script>
     <script>document.documentElement.classList.add('js');</script>
     <link rel="preload" href="../assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="../css/styles.css">
@@ -33,7 +34,9 @@
             <a href="publicaciones.html">Mis publicaciones</a>
             <a href="impacto.html">Impacto</a>
             <a href="ayuda.html" aria-current="page">Ayuda</a>
-            <a href="admin.html" hidden>Admin</a>
+            <a href="registro.html">Registro</a>
+            <a href="soporte.html" hidden>Soporte Técnico</a>
+            <a href="admin.html" hidden>Administración</a>
         </nav>
 
         <div class="auth-buttons">
@@ -49,7 +52,7 @@
         <section class="content-section" aria-labelledby="titulo-pagina">
             <div class="section-header">
                 <div>
-                    <h1 id="titulo-pagina"><span class="emoji" aria-hidden="true">🛟</span> Ayuda y Mesa de Soporte (HU-035 a HU-041)</h1>
+                    <h1 id="titulo-pagina"><span class="emoji" aria-hidden="true">🛟</span> Ayuda y Mesa de Soporte</h1>
                     <p id="ayuda-subtitulo-rol" class="text-sm">Vista activa: <strong>Empresa Usuaria</strong> — crea consultas y revisa respuestas.</p>
                 </div>
                 <button type="button" id="btn-nuevo-ticket" class="btn-primary">➕ Abrir nuevo ticket</button>
@@ -60,12 +63,11 @@
             <div class="support-grid">
                 <div class="support-info">
                     <h2><span class="emoji" aria-hidden="true">🎧</span> Centro de asistencia B2B</h2>
-                    <p>Cambia en el selector superior a <strong>Rol: Soporte técnico</strong> para atender tickets, responder con historial o escalar casos críticos al Administrador (HU-038 a HU-041).</p>
+                    <p>Las cuentas usuarias y el personal de Administración pueden consultar la ayuda aquí. El personal técnico autorizado atiende y resuelve los tickets desde el apartado independiente de <strong>Soporte Técnico</strong>.</p>
 
                     <ul class="canales-soporte" aria-label="Canales de soporte">
-                        <li><span class="emoji" aria-hidden="true">🎫</span> <strong>Tickets</strong><small>Registra y sigue tu caso abajo</small></li>
                         <li><span class="emoji" aria-hidden="true">❓</span> <strong>Preguntas frecuentes</strong><small>Respuestas inmediatas</small></li>
-                        <li><span class="emoji" aria-hidden="true">🔔</span> <strong>Notificaciones</strong><small>Avisos de respuesta y escalamiento</small></li>
+                        <li><span class="emoji" aria-hidden="true">🔔</span> <strong>Notificaciones</strong><small>Avisos de actividad de la plataforma</small></li>
                     </ul>
 
                     <h3><span class="emoji" aria-hidden="true">❓</span> Preguntas frecuentes</h3>
@@ -104,7 +106,6 @@
                                 <option value="todos">Todos los estados</option>
                                 <option value="abierto">Abierto (pendiente)</option>
                                 <option value="en_proceso">En atención</option>
-                                <option value="escalado">Escalado a Admin</option>
                                 <option value="resuelto">Resuelto</option>
                             </select>
                         </div>
@@ -177,7 +178,7 @@
             </div>
         </dialog>
 
-        <!-- MODAL: DETALLE, HISTORIAL, ESCALAMIENTO Y CONTEXTO (HU-036 a HU-041) -->
+        <!-- Modal de detalle, historial y contexto del ticket -->
         <dialog id="dlg-ticket" class="modal" aria-labelledby="dlg-ticket-titulo">
             <div class="modal-head">
                 <h2 id="dlg-ticket-titulo"><span class="emoji" aria-hidden="true">🗂️</span> Detalle e historial del ticket</h2>

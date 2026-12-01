@@ -12,14 +12,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const tbody = document.getElementById('tbody-publicaciones');
     if (!tbody || !window.CM) return;
 
-    const EMPRESA_PROPIA_ID = 'e7'; // Planta Norte S.A.C.
+    const cuentaSesion = CM.getUsuarioSesion();
+    if (!cuentaSesion) {
+        location.replace('login.html');
+        return;
+    }
+    const PROPIETARIO_ID = cuentaSesion.id;
+    const empresasCuenta = CM.leerEmpresas();
+    const empresaCuenta = empresasCuenta.find(e => e.id === cuentaSesion.empresaId) ||
+        empresasCuenta.find(e => CM.normalizar(e.nombre) === CM.normalizar(cuentaSesion.empresa));
+    const EMPRESA_PROPIA_ID = cuentaSesion.empresaId || (empresaCuenta && empresaCuenta.id) || null;
+    const NOMBRE_EMPRESA_PROPIA = cuentaSesion.empresa;
     const toast = document.getElementById('publicaciones-toast');
-    const vacioBox = document.getElementById('publicaciones-vacio');
+    const entregasRecepcion = document.getElementById('entregas-recepcion');
+    const listaEntregasRecepcion = document.getElementById('lista-entregas-recepcion');
     const avisoRolBox = document.getElementById('aviso-rol-publicaciones');
-    const listaInvBox = document.getElementById('lista-invitaciones');
 
     const btnNueva = document.getElementById('btn-nueva-publicacion');
-    const btnVacioPub = document.getElementById('btn-vacio-publicar');
     const btnAbrirInv = document.getElementById('btn-abrir-invitacion');
 
     // Modales
@@ -49,21 +58,40 @@ document.addEventListener('DOMContentLoaded', () => {
     const auditar = (accion, detalle) => { if (CM.auditar) CM.auditar(accion, detalle); };
 
     function getRol() {
-        return window.CMRol ? window.CMRol.get() : 'generador';
+        return window.CMRol ? window.CMRol.get() : 'comprador';
     }
 
     function puedeGestionarPublicaciones() {
         const r = getRol();
-        return r === 'generador' || r === 'admin';
+        return r === 'comprador' || (window.CMRol && window.CMRol.tienePermiso('administracion'));
     }
 
     function asegurarSemillaPropia() {
         const lista = CM.leerMateriales();
-        const tienePropios = lista.some(m => m.empresaId === EMPRESA_PROPIA_ID);
-        if (!tienePropios) {
+        const usuarios = window.CMAuth.leerUsuarios();
+        let huboCambios = false;
+
+        lista.forEach(material => {
+            if (material.propietarioId || !material.empresaId) return;
+            const propietarios = usuarios.filter(cuenta => {
+                if (!['comprador', 'receptor'].includes(cuenta.rol)) return false;
+                const empresa = empresasCuenta.find(e => e.id === cuenta.empresaId) ||
+                    empresasCuenta.find(e => CM.normalizar(e.nombre) === CM.normalizar(cuenta.empresa));
+                return empresa && empresa.id === material.empresaId;
+            });
+            if (propietarios.length === 1) {
+                material.propietarioId = propietarios[0].id;
+                huboCambios = true;
+            }
+        });
+
+        const esCuentaDemo = PROPIETARIO_ID === 'u1' && EMPRESA_PROPIA_ID === 'e7';
+        const tienePropios = lista.some(m => m.propietarioId === PROPIETARIO_ID);
+        if (esCuentaDemo && !tienePropios) {
             lista.unshift(
                 {
                     id: 'm-pn-1',
+                    propietarioId: PROPIETARIO_ID,
                     nombre: 'Recortes de plancha galvanizada',
                     categoria: 'metales',
                     tipo: 'Acero galvanizado',
@@ -81,12 +109,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     ],
                     infoAdicional: 'Sobrante de corte láser limpio y seco.',
                     transporte: [
-                        ['Modalidad', 'Recojo en planta por el comprador'],
+                        ['Modalidad', 'Recojo en planta por el vendedor'],
                         ['Horario de recojo', 'Lunes a viernes, 8:00 a 17:00']
                     ]
                 },
                 {
                     id: 'm-pn-2',
+                    propietarioId: PROPIETARIO_ID,
                     nombre: 'Film stretch industrial recuperado',
                     categoria: 'plasticos',
                     tipo: 'LDPE transparente',
@@ -109,16 +138,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     ]
                 }
             );
-            CM.guardarMateriales(lista);
+            huboCambios = true;
         }
-        return CM.leerMateriales();
+        if (huboCambios && !CM.guardarMateriales(lista)) {
+            mostrarToast('No se pudieron guardar los propietarios de las publicaciones. Inténtalo nuevamente.', true);
+        }
+        return lista;
+    }
+
+    function buscarPublicacionPropia(id) {
+        return asegurarSemillaPropia().find(m => m.id === id && m.propietarioId === PROPIETARIO_ID) || null;
     }
 
     // HU-048: parámetro «Exigir RUC validado para publicar lotes»
     function empresaPuedePublicar() {
         const cfg = CM.leerConfigAdmin();
         if (!cfg.rucObligatorio) return true;
-        const emp = CM.leerEmpresas().find(e => e.id === EMPRESA_PROPIA_ID);
+        const emp = empresasCuenta.find(e => e.id === EMPRESA_PROPIA_ID);
         return !emp || emp.validada === true;
     }
 
@@ -131,14 +167,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!permitido) {
                 avisoRolBox.innerHTML = `
                     <div class="cm-coord-resumen cm-aviso-permiso">
-                        <strong>Modo solo lectura (HU-043):</strong> Estás navegando con rol <strong>${CM.esc(getRol().toUpperCase())}</strong>.
-                        Cambia a <em>Rol: Generador (Oferente)</em> en la barra superior para crear, editar o cambiar el estado de publicaciones.
+                        <strong>Modo solo lectura:</strong> Estás navegando con rol <strong>${CM.esc(getRol().toUpperCase())}</strong>.
+                        Cambia al perfil <em>Vendedor</em> para crear, editar o cambiar el estado de publicaciones.
                     </div>
                 `;
             } else if (!empresaPuedePublicar()) {
                 avisoRolBox.innerHTML = `
                     <div class="cm-coord-resumen cm-aviso-permiso" role="alert">
-                        <strong>Publicación bloqueada (HU-048):</strong> Administración exige RUC validado para publicar lotes y el perfil de tu empresa aún no está verificado.
+                        <strong>Publicación bloqueada:</strong> Administración exige RUC validado para publicar lotes y el perfil de tu empresa aún no está verificado.
                         Puedes seguir gestionando tus lotes actuales.
                     </div>
                 `;
@@ -148,19 +184,202 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function renderEntregasRecepcion() {
+        if (!entregasRecepcion || !listaEntregasRecepcion) return;
+        const esReceptor = getRol() === 'receptor';
+        entregasRecepcion.hidden = !esReceptor;
+        if (!esReceptor) {
+            listaEntregasRecepcion.innerHTML = '';
+            return;
+        }
+
+        const sesion = CM.getUsuarioSesion();
+        const empresas = CM.leerEmpresas();
+        const entregas = CM.leerMateriales().flatMap(material => {
+            const coordinacion = window.CMComunicacion
+                ? window.CMComunicacion.getCoordinacion(material.id)
+                : null;
+            const confirmacion = material.confirmacionEntrega;
+            const asignadaAEstaEmpresa = coordinacion && (
+                coordinacion.empresaReceptora
+                    ? coordinacion.empresaReceptora === sesion.empresa
+                    : !confirmacion || confirmacion.empresa === sesion.empresa
+            );
+            const confirmadaPorEstaEmpresa = confirmacion && confirmacion.empresa === sesion.empresa;
+            if (!asignadaAEstaEmpresa && !confirmadaPorEstaEmpresa) return [];
+
+            const empresa = empresas.find(item => item.id === material.empresaId);
+            return [{ material, coordinacion, confirmacion, empresa }];
+        });
+
+        if (entregas.length === 0) {
+            listaEntregasRecepcion.innerHTML = '<p class="empty-state">No tienes materiales con recojo coordinado para confirmar.</p>';
+            return;
+        }
+
+        listaEntregasRecepcion.innerHTML = `
+            <div class="table-container">
+                <table class="data-table">
+                    <caption>Seguimiento de materiales recogidos por ${CM.esc(sesion.empresa)}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Material</th>
+                            <th scope="col">Empresa proveedora</th>
+                            <th scope="col">Fecha de recojo</th>
+                            <th scope="col">Destino informado</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${entregas.map(({ material, coordinacion, confirmacion, empresa }) => `
+                            <tr>
+                                <td><strong>${CM.esc(material.nombre)}</strong><br><small>${CM.esc(CM.formatoCantidad(material))}</small></td>
+                                <td>${CM.esc(empresa ? empresa.nombre : 'Empresa proveedora')}</td>
+                                <td>${CM.esc(coordinacion ? `${coordinacion.fechaEntrega} · ${coordinacion.horario}` : 'No disponible')}</td>
+                                <td>${material.destino
+                                    ? `<strong>${CM.esc(material.destino.texto)}</strong><br><small>${CM.esc(material.destino.fecha)}</small>`
+                                    : confirmacion ? 'Sin informar' : 'Pendiente de entrega'}</td>
+                                <td>${confirmacion
+                                    ? `<span class="tag-status success">Recibido el ${CM.esc(confirmacion.fecha)}</span>`
+                                    : coordinacion && coordinacion.estado === 'Recogido'
+                                        ? `<span class="tag-status warning">Recojo realizado${coordinacion.fechaRecojoRealizado ? ` el ${CM.esc(coordinacion.fechaRecojoRealizado)}` : ''} · pendiente de confirmación</span>`
+                                        : '<span class="tag-status warning">Recojo pendiente</span>'}</td>
+                                <td>${confirmacion
+                                    ? `<form data-destino-form="${CM.esc(material.id)}" novalidate>
+                                           <label class="sr-only" for="destino-${CM.esc(material.id)}">Destino de ${CM.esc(material.nombre)}</label>
+                                           <input id="destino-${CM.esc(material.id)}" name="destino" type="text" required
+                                               value="${CM.esc(material.destino ? material.destino.texto : '')}"
+                                               placeholder="Ej: Reutilización en fabricación">
+                                           <span class="field-error" role="alert"></span>
+                                           <button type="submit" class="btn-secondary">Guardar destino</button>
+                                       </form>`
+                                    : `<button type="button" class="btn-primary" data-confirmar-recepcion="${CM.esc(material.id)}">Confirmar recepción</button>
+                                       ${coordinacion && coordinacion.estado === 'Recogido'
+                                           ? ''
+                                           : `<p class="text-sm">No se puede confirmar hasta que el recojo se haya realizado.</p>
+                                              <button type="button" class="btn-secondary" data-marcar-recojo="${CM.esc(material.id)}">Registrar recojo realizado</button>`}`}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        listaEntregasRecepcion.querySelectorAll('[data-confirmar-recepcion]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const material = CM.leerMateriales().find(item => item.id === btn.dataset.confirmarRecepcion);
+                if (!material) {
+                    mostrarToast('No se encontró el material para confirmar su recepción.', true);
+                    return;
+                }
+                const coordinacion = window.CMComunicacion.getCoordinacion(material.id);
+                if (!coordinacion || coordinacion.estado !== 'Recogido') {
+                    mostrarToast('No se puede confirmar la entrega porque el recojo aún no se ha realizado. Registra el recojo como realizado primero.', true);
+                    return;
+                }
+                const confirmado = window.CMUI
+                    ? await window.CMUI.confirmar({
+                        titulo: 'Confirmar recepción del material',
+                        mensaje: `Confirma que ya recogiste y recibiste «${material.nombre}». El lote quedará cerrado.`,
+                        confirmar: 'Sí, recibí el material'
+                    })
+                    : window.confirm(`¿Confirmas que ya recogiste y recibiste «${material.nombre}»?`);
+                if (!confirmado) return;
+
+                try {
+                    CM.confirmarEntrega(material.id, sesion.empresa);
+                } catch (error) {
+                    mostrarToast(`No se pudo confirmar la entrega: ${error.message}`, true);
+                    return;
+                }
+                mostrarToast('✓ Recepción confirmada y guardada en el historial del material.');
+                renderTabla();
+            });
+        });
+
+        listaEntregasRecepcion.querySelectorAll('[data-destino-form]').forEach(form => {
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const material = CM.leerMateriales().find(item => item.id === form.dataset.destinoForm);
+                const input = form.querySelector('input[name="destino"]');
+                const error = form.querySelector('.field-error');
+                const destino = input.value.trim();
+                if (!material || !material.confirmacionEntrega ||
+                    material.confirmacionEntrega.empresa !== sesion.empresa) {
+                    error.textContent = 'Solo la empresa que confirmó la recepción puede informar el destino.';
+                    return;
+                }
+                if (!destino) {
+                    error.textContent = 'Indica el destino del material entregado.';
+                    input.setAttribute('aria-invalid', 'true');
+                    return;
+                }
+
+                input.removeAttribute('aria-invalid');
+                error.textContent = '';
+                material.destino = {
+                    texto: destino,
+                    fecha: new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })
+                };
+                CM.registrarCambio(material, `Destino informado: ${destino}`);
+                const lista = CM.leerMateriales().map(item => item.id === material.id ? material : item);
+                if (!CM.guardarMateriales(lista)) {
+                    error.textContent = 'No se pudo guardar el destino. Inténtalo nuevamente.';
+                    return;
+                }
+                CM.auditar('Destino del material registrado', `${material.nombre}: ${destino}`);
+                mostrarToast('✓ Destino del material guardado.');
+                renderTabla();
+            });
+        });
+
+        listaEntregasRecepcion.querySelectorAll('[data-marcar-recojo]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const material = CM.leerMateriales().find(item => item.id === btn.dataset.marcarRecojo);
+                if (!material) {
+                    mostrarToast('No se encontró el material para registrar el recojo.', true);
+                    return;
+                }
+                const confirmado = window.CMUI
+                    ? await window.CMUI.confirmar({
+                        titulo: 'Registrar recojo realizado',
+                        mensaje: `Confirma que «${material.nombre}» ya fue recogido. Esto habilitará la confirmación de recepción.`,
+                        confirmar: 'Sí, el recojo se realizó'
+                    })
+                    : window.confirm(`¿Confirmas que «${material.nombre}» ya fue recogido?`);
+                if (!confirmado) return;
+
+                const actualizacion = window.CMComunicacion.actualizarEstadoCoordinacion(material.id, 'Recogido');
+                if (!actualizacion) {
+                    mostrarToast('No se pudo registrar el recojo. Inténtalo nuevamente.', true);
+                    return;
+                }
+                CM.registrarCambio(material, `Recojo realizado el ${actualizacion.fechaRecojoRealizado}`);
+                if (!CM.guardarMateriales(CM.leerMateriales().map(item => item.id === material.id ? material : item))) {
+                    window.CMComunicacion.actualizarEstadoCoordinacion(material.id, 'Coordinado');
+                    mostrarToast('No se pudo guardar el registro del recojo. Inténtalo nuevamente.', true);
+                    return;
+                }
+                CM.auditar('Recojo realizado', material.nombre);
+                mostrarToast('✓ Recojo registrado. Ya puedes confirmar la recepción del material.');
+                renderTabla();
+            });
+        });
+    }
+
     function renderTabla() {
         actualizarPermisosVista();
+        renderEntregasRecepcion();
         const todos = asegurarSemillaPropia();
-        const propios = todos.filter(m => m.empresaId === EMPRESA_PROPIA_ID);
+        const propios = todos.filter(m => m.propietarioId === PROPIETARIO_ID);
         const cats = CM.leerCategorias();
         const permitido = puedeGestionarPublicaciones();
 
         if (propios.length === 0) {
             tbody.innerHTML = '';
-            if (vacioBox) vacioBox.hidden = false;
             return;
         }
-        if (vacioBox) vacioBox.hidden = true;
 
         tbody.innerHTML = propios.map(m => {
             const catObj = cats.find(c => c.id === m.categoria);
@@ -179,10 +398,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>${CM.esc(CM.formatoPrecio(m))}</td>
                     <td>
                         <label for="est-${CM.esc(m.id)}" class="sr-only">Estado de ${CM.esc(m.nombre)}</label>
-                        <select id="est-${CM.esc(m.id)}" data-cambiar-estado="${CM.esc(m.id)}" ${!permitido ? 'disabled' : ''}>
+                        <select id="est-${CM.esc(m.id)}" data-cambiar-estado="${CM.esc(m.id)}" ${!permitido || m.estado === 'cerrado' || (coord && coord.estado === 'Recogido') ? 'disabled' : ''}>
                             <option value="disponible" ${m.estado === 'disponible' ? 'selected' : ''}>Disponible</option>
                             <option value="negociacion" ${m.estado === 'negociacion' ? 'selected' : ''}>En negociación</option>
-                            <option value="cerrado" ${m.estado === 'cerrado' ? 'selected' : ''}>Cerrado / Entrega confirmada</option>
+                            <option value="cerrado" ${m.estado === 'cerrado' ? 'selected' : ''} disabled>Cerrado / Entrega confirmada por receptor</option>
                         </select>
                     </td>
                     <td>
@@ -213,23 +432,35 @@ document.addEventListener('DOMContentLoaded', () => {
         tbody.querySelectorAll('[data-cambiar-estado]').forEach(sel => {
             sel.addEventListener('change', () => {
                 const lista = CM.leerMateriales();
-                const idx = lista.findIndex(x => x.id === sel.dataset.cambiarEstado);
+                const idx = lista.findIndex(x =>
+                    x.id === sel.dataset.cambiarEstado && x.propietarioId === PROPIETARIO_ID
+                );
+                if (!puedeGestionarPublicaciones() || idx === -1) {
+                    mostrarToast('No tienes permiso para modificar esta publicación.', true);
+                    renderTabla();
+                    return;
+                }
                 if (idx !== -1) {
-                    // HU-011 Esc. 2: no se puede confirmar una entrega si el recojo no fue coordinado
-                    if (sel.value === 'cerrado' && window.CMComunicacion && !window.CMComunicacion.getCoordinacion(lista[idx].id)) {
-                        mostrarToast('⚠ No se puede confirmar la entrega: primero coordina el recojo del lote en «Responder / Coordinar».', true);
+                    // La entrega se confirma desde la ficha del material por la empresa receptora.
+                    if (sel.value === 'cerrado') {
+                        mostrarToast('La recepción debe confirmarla la empresa receptora desde la ficha del material.', true);
+                        renderTabla();
+                        return;
+                    }
+                    const coordinacion = window.CMComunicacion
+                        ? window.CMComunicacion.getCoordinacion(lista[idx].id)
+                        : null;
+                    if (coordinacion && coordinacion.estado === 'Recogido') {
+                        mostrarToast('No se puede cambiar el estado del lote después de registrar el recojo.', true);
                         renderTabla();
                         return;
                     }
                     lista[idx].estado = sel.value;
-                    if (sel.value === 'cerrado' && !lista[idx].fechaEntrega) {
-                        lista[idx].fechaEntrega = new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
-                    }
                     if (window.CMComunicacion) {
-                        window.CMComunicacion.actualizarEstadoCoordinacion(lista[idx].id, sel.value === 'cerrado' ? 'Entregado' : 'Coordinado');
+                        window.CMComunicacion.actualizarEstadoCoordinacion(lista[idx].id, 'Coordinado');
                     }
                     CM.registrarCambio(lista[idx], `Estado cambiado a "${sel.options[sel.selectedIndex].text}"`);
-                    auditar('Estado de lote actualizado (HU-011)', `${lista[idx].nombre} → ${sel.options[sel.selectedIndex].text}`);
+                    auditar('Estado de lote actualizado', `${lista[idx].nombre} → ${sel.options[sel.selectedIndex].text}`);
                     CM.guardarMateriales(lista);
                     mostrarToast(`✓ Estado actualizado a "${sel.options[sel.selectedIndex].text}".`);
                     renderTabla();
@@ -255,8 +486,12 @@ document.addEventListener('DOMContentLoaded', () => {
         tbody.querySelectorAll('[data-eliminar]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const id = btn.dataset.eliminar;
-                const mat = CM.leerMateriales().find(x => x.id === id);
-                if (!mat) return;
+                const mat = buscarPublicacionPropia(id);
+                if (!puedeGestionarPublicaciones() || !mat) {
+                    mostrarToast('No tienes permiso para eliminar esta publicación.', true);
+                    renderTabla();
+                    return;
+                }
                 const confirmado = window.CMUI
                     ? await window.CMUI.confirmar({
                         titulo: 'Eliminar publicación',
@@ -265,7 +500,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     })
                     : true;
                 if (!confirmado) return;
-                CM.guardarMateriales(CM.leerMateriales().filter(x => x.id !== id));
+                const lista = CM.leerMateriales();
+                const idx = lista.findIndex(x => x.id === id && x.propietarioId === PROPIETARIO_ID);
+                if (idx === -1) {
+                    mostrarToast('La publicación ya no está disponible para esta cuenta.', true);
+                    renderTabla();
+                    return;
+                }
+                lista.splice(idx, 1);
+                if (!CM.guardarMateriales(lista)) {
+                    mostrarToast('No se pudo eliminar la publicación. Inténtalo nuevamente.', true);
+                    return;
+                }
                 auditar('Publicación eliminada', mat.nombre);
                 mostrarToast('✓ Publicación eliminada del catálogo.');
                 renderTabla();
@@ -274,7 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function abrirFormularioPublicacion(materialId = null) {
-        if (!modalPub || !formPub) return;
+        if (!modalPub || !formPub || !puedeGestionarPublicaciones()) return;
         formPub.reset();
         document.querySelectorAll('#form-publicacion .field-error').forEach(el => { el.textContent = ''; });
 
@@ -290,7 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const btnGuardar = document.getElementById('btn-guardar-pub');
 
         if (materialId) {
-            const m = CM.leerMateriales().find(x => x.id === materialId);
+            const m = buscarPublicacionPropia(materialId);
             if (!m) return;
             modalPubTitulo.textContent = 'Editar publicación';
             if (btnGuardar) btnGuardar.textContent = 'Guardar cambios';
@@ -343,6 +589,10 @@ function actualizarHorario(transporte, horario) {
     }
     formPub?.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (!puedeGestionarPublicaciones()) {
+            mostrarToast('No tienes permiso para gestionar publicaciones.', true);
+            return;
+        }
         const idEdit = document.getElementById('pub-id').value.trim();
         const nombre = document.getElementById('pub-nombre').value.trim();
         const categoria = selectCat.value;
@@ -378,7 +628,6 @@ function actualizarHorario(transporte, horario) {
         setErr('err-pub-tipo', tipo ? '' : 'Especifica el tipo o aleación.');
         setErr('err-pub-cantidad', (!isNaN(cantidad) && cantidad > 0) ? '' : 'Ingresa una cantidad mayor a 0.');
         setErr('err-pub-ubicacion', ubicacion ? '' : 'Indica el distrito o ubicación.');
-        setErr('err-pub-info', info ? '' : 'Agrega una descripción técnica breve.');
         setErr('err-pub-precio', (modalidad === 'venta' && (isNaN(precioVal) || precioVal <= 0)) ? 'Ingresa un precio válido.' : '');
 
         // HU-048: tamaño máximo de la ficha técnica PDF definido en Administración
@@ -407,7 +656,11 @@ function actualizarHorario(transporte, horario) {
 
         const lista = CM.leerMateriales();
         if (idEdit) {
-            const idx = lista.findIndex(x => x.id === idEdit);
+            const idx = lista.findIndex(x => x.id === idEdit && x.propietarioId === PROPIETARIO_ID);
+            if (idx === -1) {
+                setErr('err-pub-general', 'No tienes permiso para editar esta publicación o ya no está disponible.');
+                return;
+            }
             if (idx !== -1) {
                 lista[idx] = {
                     ...lista[idx],
@@ -420,14 +673,18 @@ function actualizarHorario(transporte, horario) {
                     fichaPdf: archivoPdf ? { nombre: archivoPdf.name, mb: Number((archivoPdf.size / 1048576).toFixed(2)) } : lista[idx].fichaPdf
                 };
                  CM.registrarCambio(lista[idx], `Publicación editada (cantidad: ${cantidad} ${unidad})`);
-                auditar('Publicación editada (HU-004)', `${nombre} • ${cantidad} ${unidad}`);
+                auditar('Publicación editada', `${nombre} • ${cantidad} ${unidad}`);
             }
-            CM.guardarMateriales(lista);
+            if (!CM.guardarMateriales(lista)) {
+                setErr('err-pub-general', 'No se pudieron guardar los cambios. Inténtalo nuevamente.');
+                return;
+            }
             mostrarToast('✓ Publicación actualizada correctamente.');
         } else {
             const nuevoId = 'm-' + Date.now();
             lista.unshift({
                 id: nuevoId,
+                propietarioId: PROPIETARIO_ID,
                 nombre, categoria, tipo, cantidad, unidad,
                 precio: precioObj,
                 estado: 'disponible',
@@ -442,8 +699,11 @@ function actualizarHorario(transporte, horario) {
             });
 
             CM.registrarCambio(lista[0], 'Material registrado y publicado en el catálogo');
-            CM.guardarMateriales(lista);
-            auditar('Material registrado y publicado (HU-001/005)', `${nombre} • ${cantidad} ${unidad}`);
+            if (!CM.guardarMateriales(lista)) {
+                setErr('err-pub-general', 'No se pudo guardar la publicación. Inténtalo nuevamente.');
+                return;
+            }
+            auditar('Material registrado y publicado', `${nombre} • ${cantidad} ${unidad}`);
 
             // HU-005 / HU-021: alerta automática en tiempo real para receptores
             if (window.CMComunicacion) {
@@ -453,7 +713,7 @@ function actualizarHorario(transporte, horario) {
                     urlDestino: `catalogo.html?ver=${encodeURIComponent(nuevoId)}`,
                     textoEnlace: 'Ver nuevo lote →',
                     titulo: `Nuevo lote publicado: ${nombre}`,
-                    detalle: `${cantidad} ${unidad} en ${ubicacion} • Planta Norte S.A.C.`
+                    detalle: `${cantidad} ${unidad} en ${ubicacion} • ${NOMBRE_EMPRESA_PROPIA}`
                 });
             }
             mostrarToast('✓ Material publicado y visible en el Catálogo.');
@@ -526,7 +786,7 @@ function actualizarHorario(transporte, horario) {
 
     /* ---------- Gestión de mensajes y entrega por lote ---------- */
     function abrirModalGestion(materialId) {
-        const m = CM.leerMateriales().find(x => x.id === materialId);
+        const m = buscarPublicacionPropia(materialId);
         if (!m || !modalGestion || !gestionCuerpo) return;
 
         const mensajes = window.CMComunicacion ? window.CMComunicacion.getMensajesPorMaterial(materialId) : [];
@@ -543,7 +803,7 @@ function actualizarHorario(transporte, horario) {
                 ${mensajes.length === 0
                     ? '<p class="cm-empty-msg">Aún no has recibido mensajes de empresas receptoras para este lote.</p>'
                     : mensajes.map(msg => `
-                        <div class="cm-msg ${msg.remitente.includes('Planta Norte') ? 'propio' : 'externo'}">
+                        <div class="cm-msg ${msg.remitente.includes(NOMBRE_EMPRESA_PROPIA) ? 'propio' : 'externo'}">
                             <div class="cm-msg-meta"><strong>${CM.esc(msg.remitente)}</strong> • <small>${CM.esc(msg.fecha)}</small></div>
                             <p style="margin:4px 0 0;">${CM.esc(msg.texto)}</p>
                         </div>
@@ -553,7 +813,7 @@ function actualizarHorario(transporte, horario) {
 
             <form id="form-responder-lote" class="cm-chat-form" novalidate>
                 <label for="txt-respuesta-lote" class="sr-only">Responder al receptor</label>
-                <input type="text" id="txt-respuesta-lote" ${!permitido ? 'disabled' : ''} placeholder="Escribe una respuesta o contraoferta como Planta Norte S.A.C....">
+                <input type="text" id="txt-respuesta-lote" ${!permitido ? 'disabled' : ''} placeholder="Escribe una respuesta o contraoferta como ${CM.esc(NOMBRE_EMPRESA_PROPIA)}...">
                 <button type="submit" class="btn-primary" ${!permitido ? 'disabled' : ''}>Responder</button>
             </form>
             <span class="field-error" id="err-resp-lote" role="alert"></span>
@@ -589,19 +849,21 @@ function actualizarHorario(transporte, horario) {
 
         gestionCuerpo.querySelector('#form-responder-lote')?.addEventListener('submit', (e) => {
             e.preventDefault();
+            if (!puedeGestionarPublicaciones() || !buscarPublicacionPropia(materialId)) return;
             const inp = gestionCuerpo.querySelector('#txt-respuesta-lote');
             const err = gestionCuerpo.querySelector('#err-resp-lote');
             if (!inp.value.trim()) {
                 err.textContent = 'Escribe un mensaje antes de responder.';
                 return;
             }
-            window.CMComunicacion.enviarMensaje(materialId, inp.value.trim(), 'respuesta', 'Planta Norte S.A.C.');
-            auditar('Respuesta a receptor (HU-009)', m.nombre);
+            window.CMComunicacion.enviarMensaje(materialId, inp.value.trim(), 'respuesta', `${NOMBRE_EMPRESA_PROPIA} (Tú)`);
+            auditar('Respuesta a receptor', m.nombre);
             abrirModalGestion(materialId);
             renderTabla();
         });
     gestionCuerpo.querySelector('#form-destino')?.addEventListener('submit', (e) => {
             e.preventDefault();
+        if (!puedeGestionarPublicaciones() || !buscarPublicacionPropia(materialId)) return;
             const txt = gestionCuerpo.querySelector('#txt-destino').value.trim();
             const err = gestionCuerpo.querySelector('#err-destino');
             if (!txt) {
@@ -609,20 +871,24 @@ function actualizarHorario(transporte, horario) {
                 return;
             }
             const lista = CM.leerMateriales();
-            const idx = lista.findIndex(x => x.id === materialId);
+            const idx = lista.findIndex(x => x.id === materialId && x.propietarioId === PROPIETARIO_ID);
             if (idx === -1) return;
             lista[idx].destino = {
                 texto: txt,
                 fecha: new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })
             };
             CM.registrarCambio(lista[idx], `Destino informado: ${txt}`);
-            CM.guardarMateriales(lista);
-            auditar('Destino del material registrado (HU-012)', `${lista[idx].nombre}: ${txt}`);
+            if (!CM.guardarMateriales(lista)) {
+                err.textContent = 'No se pudo guardar el destino. Inténtalo nuevamente.';
+                return;
+            }
+            auditar('Destino del material registrado', `${lista[idx].nombre}: ${txt}`);
             mostrarToast('✓ Destino registrado.');
             abrirModalGestion(materialId);
         });
            gestionCuerpo.querySelector('#form-coordinar-recojo')?.addEventListener('submit', (e) => {
             e.preventDefault();
+               if (!puedeGestionarPublicaciones() || !buscarPublicacionPropia(materialId)) return;
             const f = gestionCuerpo.querySelector('#rec-fecha');
             const h = gestionCuerpo.querySelector('#rec-horario');
             const c = gestionCuerpo.querySelector('#rec-cond');
@@ -637,11 +903,11 @@ function actualizarHorario(transporte, horario) {
                 condiciones: c.value.trim()
             });
             const lista = CM.leerMateriales();
-            const idx = lista.findIndex(x => x.id === materialId);
+            const idx = lista.findIndex(x => x.id === materialId && x.propietarioId === PROPIETARIO_ID);
             if (idx !== -1) {
                 CM.registrarCambio(lista[idx], `Recojo coordinado para el ${f.value} (${h.value.trim()})`);
                 CM.guardarMateriales(lista);
-                auditar('Recojo coordinado (HU-010)', `${lista[idx].nombre} para el ${f.value}`);
+                auditar('Recojo coordinado', `${lista[idx].nombre} para el ${f.value}`);
             }
             mostrarToast('✓ Recojo coordinado y asociado al lote.');
             abrirModalGestion(materialId);
@@ -652,7 +918,7 @@ function actualizarHorario(transporte, horario) {
 
       /* ---------- Empresas interesadas por tipo y cercanía (HU-006) ---------- */
     function abrirCoincidencias(materialId) {
-        const m = CM.leerMateriales().find(x => x.id === materialId);
+        const m = buscarPublicacionPropia(materialId);
         const modal = document.getElementById('modal-coincidencias');
         const cuerpo = document.getElementById('coincidencias-cuerpo');
         if (!m || !modal || !cuerpo) return;
@@ -690,7 +956,16 @@ function actualizarHorario(transporte, horario) {
        function mostrarPerfilEmpresa(empresaId, materialId) {
         const e = CM.leerEmpresas().find(x => x.id === empresaId);
         const cuerpo = document.getElementById('coincidencias-cuerpo');
-        if (!e || !cuerpo) return;
+        if (!cuerpo) return;
+        if (!e) {
+            // HU-007 esc. 3: la empresa no existe → aviso explícito
+            cuerpo.innerHTML = `
+                <button type="button" class="btn-text" id="btn-volver-coincidencias">← Volver a coincidencias</button>
+                <p class="cm-empty-msg" role="alert">Perfil no disponible. La empresa seleccionada ya no existe o no se pudo cargar.</p>
+            `;
+            cuerpo.querySelector('#btn-volver-coincidencias').addEventListener('click', () => abrirCoincidencias(materialId));
+            return;
+        }
 
         const cats = CM.leerCategorias();
         const interes = (e.categorias || [])
@@ -733,13 +1008,13 @@ function actualizarHorario(transporte, horario) {
                 return;
             }
             err.textContent = '';
-            window.CMComunicacion.enviarMensaje(materialId, `[Para ${e.nombre}] ${texto}`, 'mensaje', 'Planta Norte S.A.C.');
+            window.CMComunicacion.enviarMensaje(materialId, `[Para ${e.nombre}] ${texto}`, 'mensaje', `${NOMBRE_EMPRESA_PROPIA} (Tú)`);
             window.CMComunicacion.agregarAlerta({
                 materialId,
                 destinatarioRol: 'receptor',
                 urlDestino: `catalogo.html?ver=${encodeURIComponent(materialId)}`,
                 textoEnlace: 'Ver conversación →',
-                titulo: 'Nuevo mensaje de Planta Norte S.A.C.',
+                titulo: `Nuevo mensaje de ${NOMBRE_EMPRESA_PROPIA}`,
                 detalle: `${e.nombre}: ${texto.slice(0, 80)}`
             });
             inp.value = '';
@@ -750,8 +1025,10 @@ function actualizarHorario(transporte, horario) {
 
     /* ---------- Invitar receptor a ofertar (complemento de HU-006) ---------- */
     function abrirModalInvitar() {
-        if (!modalInv || !formInv) return;
-        const propios = asegurarSemillaPropia().filter(m => m.empresaId === EMPRESA_PROPIA_ID && m.estado !== 'cerrado');
+        if (!modalInv || !formInv || !puedeGestionarPublicaciones()) return;
+        const propios = asegurarSemillaPropia().filter(m =>
+            m.propietarioId === PROPIETARIO_ID && m.estado !== 'cerrado'
+        );
         const receptoras = CM.leerEmpresas().filter(e => e.validada && e.id !== EMPRESA_PROPIA_ID);
 
         const selMat = document.getElementById('inv-material');
@@ -765,6 +1042,11 @@ function actualizarHorario(transporte, horario) {
 
     formInv?.addEventListener('submit', (e) => {
         e.preventDefault();
+        const material = buscarPublicacionPropia(document.getElementById('inv-material').value);
+        if (!puedeGestionarPublicaciones() || !material) {
+            document.getElementById('err-inv-mensaje').textContent = 'No tienes permiso para invitar empresas desde esta publicación.';
+            return;
+        }
         const selMat = document.getElementById('inv-material');
         const selEmp = document.getElementById('inv-empresa');
         const msg = document.getElementById('inv-mensaje').value.trim();
@@ -782,54 +1064,17 @@ function actualizarHorario(transporte, horario) {
                 materialId: selMat.value,
                 materialNombre: matNombre,
                 empresaDestino: empNombre,
-                remitente: 'Planta Norte S.A.C.',
+                remitente: NOMBRE_EMPRESA_PROPIA,
+                propietarioId: PROPIETARIO_ID,
                 mensaje: msg
             });
         }
 
         modalInv.close();
         mostrarToast(`✓ Invitación enviada a ${empNombre}.`);
-        renderInvitaciones();
     });
 
-    function renderInvitaciones() {
-        if (!listaInvBox || !window.CMComunicacion) return;
-        const invs = window.CMComunicacion.getInvitaciones();
-        if (invs.length === 0) {
-            listaInvBox.innerHTML = '<p class="text-sm">Aún no has enviado invitaciones directas a empresas receptoras.</p>';
-            return;
-        }
-        listaInvBox.innerHTML = `
-            <div class="table-container">
-                <table class="data-table">
-                    <caption>Historial de invitaciones directas enviadas</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Lote ofrecido</th>
-                            <th scope="col">Empresa invitada</th>
-                            <th scope="col">Mensaje</th>
-                            <th scope="col">Fecha</th>
-                            <th scope="col">Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${invs.map(i => `
-                            <tr>
-                                <td><strong>${CM.esc(i.materialNombre)}</strong></td>
-                                <td>${CM.esc(i.empresaDestino)}</td>
-                                <td>${CM.esc(i.mensaje)}</td>
-                                <td>${CM.esc(i.fecha)}</td>
-                                <td><span class="tag-status success">${CM.esc(i.estado)}</span></td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
-            </div>
-        `;
-    }
-
     btnNueva?.addEventListener('click', () => abrirFormularioPublicacion());
-    btnVacioPub?.addEventListener('click', () => abrirFormularioPublicacion());
     btnAbrirInv?.addEventListener('click', abrirModalInvitar);
 
     document.getElementById('btn-cerrar-pub')?.addEventListener('click', () => modalPub.close());
@@ -842,5 +1087,4 @@ function actualizarHorario(transporte, horario) {
     window.addEventListener('cm:rol-cambiado', renderTabla);
 
     renderTabla();
-    renderInvitaciones();
 });

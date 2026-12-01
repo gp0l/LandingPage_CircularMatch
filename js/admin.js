@@ -12,6 +12,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
     const tbodyUsuarios = document.getElementById('tbody-admin-usuarios');
+    if (!window.CMRol || !window.CMRol.tienePermiso('administracion') || !window.CMRol.tienePermiso('verificar_empresas')) return;
     if (!tbodyUsuarios || !window.CM) return;
 
     const KEYS = {
@@ -23,10 +24,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const SEMILLA_USUARIOS = [
-        { id: 'u1', nombre: 'Alejandro Cumpen', empresa: 'Planta Norte S.A.C.', correo: 'acumpen@plantanorte.pe', rol: 'generador', activo: true, motivoSuspension: '' },
-        { id: 'u2', nombre: 'Valeria Paredes',  empresa: 'EcoPlast Industrial S.A.', correo: 'vparedes@ecoplast.pe', rol: 'receptor', activo: true, motivoSuspension: '' },
-        { id: 'u3', nombre: 'Laura Gómez',      empresa: 'Mesa Soporte CircularMatch', correo: 'soporte@circularmatch.pe', rol: 'soporte', activo: true, motivoSuspension: '' },
-        { id: 'u4', nombre: 'Roberto Salazar',  empresa: 'Administración Central', correo: 'admin@circularmatch.pe', rol: 'admin', activo: true, motivoSuspension: '' }
+        { id: 'u1', nombre: 'Alejandro Cumpen', empresa: 'Planta Norte S.A.C.', empresaId: 'e7', correo: 'acumpen@plantanorte.pe', rol: 'comprador', activo: true, estadoAprobacion: 'aprobada', motivoSuspension: '' },
+        { id: 'u2', nombre: 'Valeria Paredes',  empresa: 'EcoPlast Industrial S.A.', empresaId: 'e6', correo: 'vparedes@ecoplast.pe', rol: 'receptor', activo: true, estadoAprobacion: 'aprobada', motivoSuspension: '' },
+        { id: 'u3', nombre: 'Laura Gómez',      empresa: 'Mesa Soporte CircularMatch', correo: 'soporte@circularmatch.pe', rol: 'soporte', activo: true, verificado: true, permisos: ['soporte_tecnico'], motivoSuspension: '' },
+        { id: 'u4', nombre: 'Roberto Salazar',  empresa: 'Administración Central', correo: 'admin@circularmatch.pe', rol: 'admin', activo: true, verificado: true, permisos: ['administracion', 'verificar_empresas'], motivoSuspension: '' }
     ];
 
     const SEMILLA_EMPRESAS_ADM = [
@@ -44,7 +45,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const raw = localStorage.getItem(key);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (parsed) return parsed;
+                if (parsed) {
+                    if (key === KEYS.USUARIOS && Array.isArray(parsed)) {
+                        const rolesRegistrados = new Set(parsed.map((usuario) => usuario.rol));
+                        const cuentasIniciales = SEMILLA_USUARIOS.filter((usuario) => !rolesRegistrados.has(usuario.rol));
+                        const combinados = parsed.concat(cuentasIniciales);
+                        if (cuentasIniciales.length) guardarStorage(key, combinados);
+                        return combinados;
+                    }
+                    return parsed;
+                }
             }
         } catch (e) { /* fallback */ }
         localStorage.setItem(key, JSON.stringify(semilla));
@@ -79,6 +89,29 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => toast.classList.remove('visible'), 3600);
     }
 
+    const modalDetalleUsuario = document.getElementById('modal-detalle-usuario');
+    const detalleUsuarioTitulo = document.getElementById('detalle-usuario-titulo');
+    const detalleUsuarioCuerpo = document.getElementById('detalle-usuario-cuerpo');
+    function abrirDetalleUsuario(id) {
+        const usuario = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS).find(x => x.id === id);
+        if (!usuario || usuario.eliminado !== true || !modalDetalleUsuario || !detalleUsuarioCuerpo) {
+            mostrarToast('No se pudo consultar la cuenta eliminada.');
+            return;
+        }
+        if (detalleUsuarioTitulo) detalleUsuarioTitulo.textContent = 'Información no disponible';
+        detalleUsuarioCuerpo.innerHTML = `
+            <p role="status"><span class="tag-status warning">Aviso: usuario no disponible</span></p>
+            <p>La información de este usuario no está disponible porque su cuenta fue eliminada.</p>
+        `;
+        if (typeof modalDetalleUsuario.showModal === 'function') modalDetalleUsuario.showModal();
+        else modalDetalleUsuario.setAttribute('open', '');
+    }
+
+    document.getElementById('btn-cerrar-detalle-usuario')?.addEventListener('click', () => {
+        if (typeof modalDetalleUsuario?.close === 'function') modalDetalleUsuario.close();
+        else modalDetalleUsuario?.removeAttribute('open');
+    });
+
     /* ---------- Tabs de administración ---------- */
     const tabs = document.querySelectorAll('[data-admin-tab]');
     const paneles = {
@@ -104,7 +137,12 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ---------- 1. USUARIOS Y ROLES (HU-042, HU-043) ---------- */
     function renderUsuarios() {
         const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
-        tbodyUsuarios.innerHTML = usuarios.map(u => `
+        tbodyUsuarios.innerHTML = usuarios.map(u => {
+            const eliminado = u.eliminado === true;
+            const activo = u.activo !== false && !eliminado;
+            const requiereAprobacion = ['comprador', 'receptor'].includes(u.rol);
+            const estadoAprobacion = requiereAprobacion ? (u.estadoAprobacion || 'pendiente') : '';
+            return `
             <tr>
                 <td>
                     <strong>${CM.esc(u.nombre)}</strong><br>
@@ -113,40 +151,83 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>${CM.esc(u.correo)}</td>
                 <td>
                     <label for="rol-u-${CM.esc(u.id)}" class="sr-only">Rol de ${CM.esc(u.nombre)}</label>
-                    <select id="rol-u-${CM.esc(u.id)}" data-cambiar-rol-u="${CM.esc(u.id)}">
-                        <option value="generador" ${u.rol === 'generador' ? 'selected' : ''}>Generador (Oferente)</option>
-                        <option value="receptor" ${u.rol === 'receptor' ? 'selected' : ''}>Receptor (Comprador)</option>
+                    <select id="rol-u-${CM.esc(u.id)}" data-cambiar-rol-u="${CM.esc(u.id)}" ${eliminado ? 'disabled' : ''}>
+                        <option value="comprador" ${u.rol === 'comprador' ? 'selected' : ''}>Vendedor</option>
+                        <option value="receptor" ${u.rol === 'receptor' ? 'selected' : ''}>Receptor</option>
                         <option value="soporte" ${u.rol === 'soporte' ? 'selected' : ''}>Soporte técnico</option>
                         <option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option>
                     </select>
+                    ${['admin', 'soporte'].includes(u.rol)
+                        ? `<small class="text-sm">${u.verificado === true ? 'Personal verificado' : 'Pendiente de verificación'} · Permisos: ${CM.esc((u.permisos || []).join(', ') || 'ninguno')}</small>`
+                        : ''}
+                    <button type="button" class="btn-text" data-guardar-rol="${CM.esc(u.id)}" disabled>Guardar rol</button>
                 </td>
                 <td>
-                    ${u.activo
+                    ${eliminado
+                        ? `<span class="tag-status warning">Eliminada</span>${u.eliminadaEn ? `<br><small class="text-sm">${CM.esc(u.eliminadaEn)}</small>` : ''}`
+                        : requiereAprobacion && estadoAprobacion === 'pendiente'
+                        ? '<span class="tag-status warning">Pendiente de aprobación</span>'
+                        : requiereAprobacion && estadoAprobacion === 'rechazada'
+                        ? '<span class="tag-status warning">Solicitud rechazada</span>'
+                        : activo
                         ? '<span class="tag-status success">Activa</span>'
                         : `<span class="tag-status warning">Suspendida</span>${u.motivoSuspension ? `<br><small class="text-sm">${CM.esc(u.motivoSuspension)}</small>` : ''}`
                     }
                 </td>
                 <td>
-                     <button type="button" class="btn-text" data-editar-usuario="${CM.esc(u.id)}">Editar</button>
-                    <button type="button" class="btn-text ${u.activo ? 'text-danger' : ''}"
-                            data-toggle-usuario="${CM.esc(u.id)}" ${u.rol === 'admin' ? 'disabled' : ''}>
-                        ${u.activo ? 'Suspender cuenta' : 'Reactivar cuenta'}
-                    </button>
+                    ${eliminado
+                        ? `<button type="button" class="btn-text" data-consultar-usuario="${CM.esc(u.id)}">Consultar información</button>
+                           <button type="button" class="btn-text" data-restaurar-usuario="${CM.esc(u.id)}">Restaurar cuenta</button>`
+                        : `${requiereAprobacion && (estadoAprobacion === 'pendiente' || estadoAprobacion === 'rechazada')
+                               ? `<button type="button" class="btn-text" data-resolver-aprobacion="aprobada" data-usuario-aprobacion="${CM.esc(u.id)}">Aprobar cuenta</button>`
+                               : ''}
+                           ${requiereAprobacion && estadoAprobacion === 'pendiente'
+                               ? `<button type="button" class="btn-text text-danger" data-resolver-aprobacion="rechazada" data-usuario-aprobacion="${CM.esc(u.id)}">Rechazar solicitud</button>`
+                               : ''}
+                           <button type="button" class="btn-text" data-editar-usuario="${CM.esc(u.id)}">Editar</button>
+                           <button type="button" class="btn-text ${activo ? 'text-danger' : ''}"
+                                   data-toggle-usuario="${CM.esc(u.id)}" ${u.rol === 'admin' ? 'disabled' : ''}>
+                               ${activo ? 'Desactivar cuenta' : 'Reactivar cuenta'}
+                           </button>
+                           <button type="button" class="btn-text text-danger" data-eliminar-usuario="${CM.esc(u.id)}" ${u.rol === 'admin' ? 'disabled' : ''}>
+                               Eliminar cuenta
+                           </button>`
+                    }
                 </td>
             </tr>
-        `).join('');
+            `;
+        }).join('');
 
         tbodyUsuarios.querySelectorAll('[data-cambiar-rol-u]').forEach(sel => {
             sel.addEventListener('change', () => {
+                const usuario = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS)
+                    .find(x => x.id === sel.dataset.cambiarRolU);
+                const btnGuardar = sel.closest('td').querySelector('[data-guardar-rol]');
+                if (btnGuardar) btnGuardar.disabled = !usuario || usuario.eliminado === true || usuario.rol === sel.value;
+            });
+        });
+
+        tbodyUsuarios.querySelectorAll('[data-guardar-rol]').forEach(btn => {
+            btn.addEventListener('click', () => {
                 const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
-                const idx = usuarios.findIndex(x => x.id === sel.dataset.cambiarRolU);
-                if (idx !== -1) {
-                    const anterior = usuarios[idx].rol;
-                    usuarios[idx].rol = sel.value;
-                    guardarStorage(KEYS.USUARIOS, usuarios);
-                    registrarAuditoria('Cambio de rol (HU-043)', `${usuarios[idx].nombre}: ${anterior} → ${sel.value}`);
-                    mostrarToast(`✓ Rol actualizado para ${usuarios[idx].nombre}.`);
+                const usuario = usuarios.find(x => x.id === btn.dataset.guardarRol);
+                const selectorRol = tbodyUsuarios.querySelector(`[data-cambiar-rol-u="${CSS.escape(btn.dataset.guardarRol)}"]`);
+                const rolesPermitidos = ['comprador', 'receptor', 'soporte', 'admin'];
+                if (!usuario || usuario.eliminado === true || !selectorRol || !rolesPermitidos.includes(selectorRol.value)) {
+                    mostrarToast('No se pudo guardar el rol. Revisa la cuenta e inténtalo nuevamente.');
+                    renderUsuarios();
+                    return;
                 }
+                const anterior = usuario.rol;
+                if (anterior === selectorRol.value) return;
+                usuario.rol = selectorRol.value;
+                usuario.verificado = false;
+                usuario.permisos = [];
+                guardarStorage(KEYS.USUARIOS, usuarios);
+                registrarAuditoria('Cambio de rol', `${usuario.nombre}: ${anterior} → ${usuario.rol}`);
+                mostrarToast(`✓ Rol actualizado para ${usuario.nombre}.`);
+                renderUsuarios();
+                window.CMRol.actualizar();
             });
         });
 
@@ -154,22 +235,83 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.addEventListener('click', () => {
                 const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
                 const idx = usuarios.findIndex(x => x.id === btn.dataset.toggleUsuario);
-                if (idx === -1) return;
+                if (idx === -1 || usuarios[idx].eliminado === true) return;
 
-                if (usuarios[idx].activo) {
+                if (usuarios[idx].activo !== false) {
                     usuarios[idx].activo = false;
                     usuarios[idx].motivoSuspension = 'Revisión preventiva de cumplimiento B2B';
-                    registrarAuditoria('Suspensión de cuenta (HU-042)', `Cuenta suspendida: ${usuarios[idx].empresa}`);
-                    mostrarToast(`✓ Cuenta de ${usuarios[idx].empresa} suspendida.`);
+                    registrarAuditoria('Suspensión de cuenta', `Cuenta suspendida: ${usuarios[idx].empresa}`);
+                    mostrarToast(`✓ Cuenta de ${usuarios[idx].empresa} desactivada.`);
                 } else {
                     usuarios[idx].activo = true;
                     usuarios[idx].motivoSuspension = '';
-                    registrarAuditoria('Reactivación de cuenta (HU-042)', `Cuenta reactivada: ${usuarios[idx].empresa}`);
-                    mostrarToast(`✓ Cuenta de ${usuarios[idx].empresa} reactivada.`);
+                    registrarAuditoria('Reactivación de cuenta', `Cuenta reactivada: ${usuarios[idx].empresa}`);
+                    mostrarToast(`✓ Cuenta de ${usuarios[idx].empresa} activada.`);
                 }
                 guardarStorage(KEYS.USUARIOS, usuarios);
                 renderUsuarios();
             });
+        });
+
+        tbodyUsuarios.querySelectorAll('[data-resolver-aprobacion]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
+                const usuario = usuarios.find(x => x.id === btn.dataset.usuarioAprobacion);
+                const decision = btn.dataset.resolverAprobacion;
+                if (!usuario || usuario.eliminado === true ||
+                    !['comprador', 'receptor'].includes(usuario.rol) ||
+                    !['aprobada', 'rechazada'].includes(decision) ||
+                    (decision === 'rechazada' && usuario.estadoAprobacion !== 'pendiente')) {
+                    mostrarToast('No se pudo actualizar la solicitud de la cuenta.', true);
+                    renderUsuarios();
+                    return;
+                }
+                usuario.estadoAprobacion = decision;
+                usuario.estadoAprobacionActualizadoEn = new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+                guardarStorage(KEYS.USUARIOS, usuarios);
+                const accion = decision === 'aprobada' ? 'Cuenta aprobada' : 'Solicitud de cuenta rechazada';
+                registrarAuditoria(accion, `${usuario.nombre} • ${usuario.correo}`);
+                mostrarToast(decision === 'aprobada'
+                    ? `✓ Cuenta de ${usuario.nombre} aprobada.`
+                    : `✓ Solicitud de ${usuario.nombre} rechazada.`);
+                renderUsuarios();
+            });
+        });
+
+        tbodyUsuarios.querySelectorAll('[data-eliminar-usuario]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
+                const usuario = usuarios.find(x => x.id === btn.dataset.eliminarUsuario);
+                if (!usuario || usuario.rol === 'admin' || usuario.eliminado === true) return;
+                usuario.eliminado = true;
+                usuario.activo = false;
+                usuario.eliminadaEn = new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+                usuario.motivoEliminacion = 'Cuenta eliminada por Administración';
+                guardarStorage(KEYS.USUARIOS, usuarios);
+                registrarAuditoria('Eliminación de cuenta', `Cuenta archivada: ${usuario.empresa}`);
+                mostrarToast(`✓ Cuenta de ${usuario.empresa} eliminada.`);
+                renderUsuarios();
+            });
+        });
+
+        tbodyUsuarios.querySelectorAll('[data-restaurar-usuario]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
+                const usuario = usuarios.find(x => x.id === btn.dataset.restaurarUsuario);
+                if (!usuario || usuario.eliminado !== true) return;
+                usuario.eliminado = false;
+                usuario.activo = true;
+                usuario.eliminadaEn = '';
+                usuario.motivoEliminacion = '';
+                guardarStorage(KEYS.USUARIOS, usuarios);
+                registrarAuditoria('Restauración de cuenta', `Cuenta restaurada: ${usuario.empresa}`);
+                mostrarToast(`✓ Cuenta de ${usuario.empresa} restaurada.`);
+                renderUsuarios();
+            });
+        });
+
+        tbodyUsuarios.querySelectorAll('[data-consultar-usuario]').forEach(btn => {
+            btn.addEventListener('click', () => abrirDetalleUsuario(btn.dataset.consultarUsuario));
         });
     }
 
@@ -216,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     empresas[idx].verificada = true;
                     empresas[idx].estadoVerificacion = 'aprobada';
                     guardarStorage(KEYS.EMPRESAS, empresas);
-                    registrarAuditoria('Verificación B2B aprobada (HU-046)', `${empresas[idx].nombre} (RUC ${empresas[idx].ruc})`);
+                    registrarAuditoria('Verificación B2B aprobada', `${empresas[idx].nombre} (RUC ${empresas[idx].ruc})`);
                     mostrarToast(`✓ ${empresas[idx].nombre} verificada. Ahora aparece como ✓ Verificada en el Catálogo.`);
                     renderEmpresas();
                 }
@@ -231,7 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     empresas[idx].verificada = false;
                     empresas[idx].estadoVerificacion = 'pendiente';
                     guardarStorage(KEYS.EMPRESAS, empresas);
-                    registrarAuditoria('Verificación B2B revocada (HU-046)', `${empresas[idx].nombre} (RUC ${empresas[idx].ruc})`);
+                    registrarAuditoria('Verificación B2B revocada', `${empresas[idx].nombre} (RUC ${empresas[idx].ruc})`);
                     mostrarToast(`✓ Verificación revocada para ${empresas[idx].nombre}.`);
                     renderEmpresas();
                 }
@@ -278,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (idx !== -1) {
                     cats[idx].factor = val;
                     guardarStorage(KEYS.CATEGORIAS, cats);
-                    registrarAuditoria('Factor CO₂ actualizado (HU-044)', `${cats[idx].nombre}: ${val.toFixed(2)} t CO₂e/t`);
+                    registrarAuditoria('Factor CO₂ actualizado', `${cats[idx].nombre}: ${val.toFixed(2)} t CO₂e/t`);
                     mostrarToast(`✓ Factor CO₂ de ${cats[idx].nombre} actualizado a ${val.toFixed(2)}.`);
                 }
             });
@@ -291,7 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (idx !== -1) {
                     cats[idx].activa = cats[idx].activa === false ? true : false;
                     guardarStorage(KEYS.CATEGORIAS, cats);
-                    registrarAuditoria('Estado de categoría (HU-044)', `${cats[idx].nombre}: ${cats[idx].activa ? 'Activada' : 'Desactivada'}`);
+                    registrarAuditoria('Estado de categoría', `${cats[idx].nombre}: ${cats[idx].activa ? 'Activada' : 'Desactivada'}`);
                     mostrarToast(`✓ Categoría ${cats[idx].nombre} ${cats[idx].activa ? 'activada' : 'desactivada'}.`);
                     renderCategorias();
                 }
@@ -321,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         cats.push({ id, nombre, factor, activa: true });
         guardarStorage(KEYS.CATEGORIAS, cats);
-        registrarAuditoria('Nueva categoría creada (HU-044)', `${nombre} (${factor.toFixed(2)} t CO₂e/t)`);
+        registrarAuditoria('Nueva categoría creada', `${nombre} (${factor.toFixed(2)} t CO₂e/t)`);
         formNuevaCat.reset();
         mostrarToast(`✓ Categoría "${nombre}" añadida y sincronizada en toda la plataforma.`);
         renderCategorias();
@@ -345,10 +487,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!e) return;
         document.getElementById('emp-id').value = e.id;
         document.getElementById('emp-nombre').value = e.nombre;
+        document.getElementById('emp-ruc').value = e.ruc || '';
         document.getElementById('emp-rubro').value = e.rubro;
         document.getElementById('emp-distrito').value = e.distrito;
         document.getElementById('emp-estado').value = e.estadoVerificacion || (e.verificada ? 'aprobada' : 'pendiente');
         document.getElementById('err-emp-nombre').textContent = '';
+        document.getElementById('err-emp-ruc').textContent = '';
         document.getElementById('modal-admin-empresa').showModal();
     });
 
@@ -358,23 +502,31 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('form-admin-empresa')?.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const nombre = document.getElementById('emp-nombre').value.trim();
-        const err = document.getElementById('err-emp-nombre');
-        if (!nombre) { err.textContent = 'Ingresa la razón social.'; return; }
-        err.textContent = '';
-
+        const ruc = document.getElementById('emp-ruc').value.trim();
+        const id = document.getElementById('emp-id').value;
+        const errNombre = document.getElementById('err-emp-nombre');
+        const errRuc = document.getElementById('err-emp-ruc');
         const empresas = leerStorage(KEYS.EMPRESAS, SEMILLA_EMPRESAS_ADM);
-        const idx = empresas.findIndex(x => x.id === document.getElementById('emp-id').value);
+        const duplicado = empresas.some((empresa) => empresa.ruc === ruc && empresa.id !== id);
+        errNombre.textContent = nombre ? '' : 'Ingresa la razón social.';
+        errRuc.textContent = !/^\d{11}$/.test(ruc)
+            ? 'El RUC debe tener 11 dígitos.'
+            : (duplicado ? 'Ya existe otra empresa con ese RUC.' : '');
+        if (errNombre.textContent || errRuc.textContent) return;
+
+        const idx = empresas.findIndex(x => x.id === id);
         if (idx === -1) return;
         const estado = document.getElementById('emp-estado').value;
         Object.assign(empresas[idx], {
             nombre,
+            ruc,
             rubro: document.getElementById('emp-rubro').value.trim(),
             distrito: document.getElementById('emp-distrito').value.trim(),
             estadoVerificacion: estado,
             verificada: estado === 'aprobada'
         });
         guardarStorage(KEYS.EMPRESAS, empresas);
-        registrarAuditoria('Empresa modificada (HU-046)', `${nombre} • estado: ${estado}`);
+        registrarAuditoria('Empresa modificada', `${nombre} • RUC: ${ruc} • estado: ${estado}`);
         document.getElementById('modal-admin-empresa').close();
         mostrarToast('✓ Empresa actualizada.');
         renderEmpresas();
@@ -403,7 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!ok1 || !ok2) return;
 
         guardarStorage(KEYS.CONFIG, { radioMax, pesoMaxPdf, rucObligatorio });
-        registrarAuditoria('Parámetros globales actualizados (HU-048)', `Radio máx: ${radioMax} km • PDF máx: ${pesoMaxPdf} MB`);
+        registrarAuditoria('Parámetros globales actualizados', `Radio máx: ${radioMax} km • PDF máx: ${pesoMaxPdf} MB`);
         mostrarToast('✓ Parámetros operativos guardados y aplicados al Catálogo.');
     });
 
@@ -440,7 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr>
                 <td><small>${CM.esc(l.fecha)}</small></td>
                 <td>${CM.esc(l.usuario || 'Sistema')}</td>
-                <td><strong>${CM.esc(l.accion)}</strong></td>
+                <td><strong>${CM.esc((l.accion || '').replace(/\s*\(HU-[^)]*\)/g, ''))}</strong></td>
                 <td>${CM.esc(l.detalle)}</td>
             </tr>
         `).join('');
@@ -537,7 +689,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : 'Publicación reactivada por Administración');
         CM.guardarMateriales(lista);
         registrarAuditoria(
-            suspender ? 'Publicación suspendida (HU-045)' : 'Publicación reactivada (HU-045)',
+            suspender ? 'Publicación suspendida' : 'Publicación reactivada',
             suspender ? `${lista[idx].nombre}: ${motivo}` : lista[idx].nombre
         );
         mostrarToast(suspender ? '✓ Publicación suspendida.' : '✓ Publicación reactivada.');
@@ -555,9 +707,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function limpiarFormUsuario() {
         if (!formUsuario) return;
         formUsuario.reset();
+        document.getElementById('usr-password').required = true;
+        document.getElementById('usr-permisos-internos').hidden = true;
         document.getElementById('usr-id').value = '';
         document.getElementById('titulo-form-usuario').textContent = 'Crear cuenta de usuario';
-        document.getElementById('btn-guardar-usuario').textContent = 'Crear cuenta';
+        document.getElementById('btn-guardar-usuario').textContent = 'Crear';
         document.getElementById('btn-cancelar-usuario').hidden = true;
         formUsuario.querySelectorAll('.field-error').forEach(el => { el.textContent = ''; });
     }
@@ -571,7 +725,12 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('usr-nombre').value = u.nombre;
         document.getElementById('usr-empresa').value = u.empresa;
         document.getElementById('usr-correo').value = u.correo;
+        document.getElementById('usr-password').required = false;
         document.getElementById('usr-rol').value = u.rol;
+        document.getElementById('usr-verificado').checked = u.verificado === true;
+        document.getElementById('usr-permiso-admin').checked = Array.isArray(u.permisos) && u.permisos.includes('administracion');
+        document.getElementById('usr-permiso-soporte').checked = Array.isArray(u.permisos) && u.permisos.includes('soporte_tecnico');
+        document.getElementById('usr-permisos-internos').hidden = !['admin', 'soporte'].includes(u.rol);
         document.getElementById('titulo-form-usuario').textContent = `Editar cuenta de ${u.nombre}`;
         document.getElementById('btn-guardar-usuario').textContent = 'Guardar cambios';
         document.getElementById('btn-cancelar-usuario').hidden = false;
@@ -581,40 +740,83 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btn-cancelar-usuario')?.addEventListener('click', limpiarFormUsuario);
 
-    formUsuario?.addEventListener('submit', (e) => {
+    formUsuario?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = document.getElementById('usr-id').value;
         const nombre = document.getElementById('usr-nombre').value.trim();
         const empresa = document.getElementById('usr-empresa').value.trim();
         const correo = document.getElementById('usr-correo').value.trim();
+        const password = document.getElementById('usr-password').value;
         const rol = document.getElementById('usr-rol').value;
+        const esPersonal = ['admin', 'soporte'].includes(rol);
+        const verificado = esPersonal && document.getElementById('usr-verificado').checked;
+        const permisos = esPersonal
+            ? [
+                ...(document.getElementById('usr-permiso-admin').checked ? ['administracion', 'verificar_empresas'] : []),
+                ...(document.getElementById('usr-permiso-soporte').checked ? ['soporte_tecnico'] : [])
+            ]
+            : [];
         const usuarios = leerStorage(KEYS.USUARIOS, SEMILLA_USUARIOS);
 
         const setErr = (campo, msg) => { document.getElementById('err-usr-' + campo).textContent = msg; return !msg; };
         const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
         const correoRepetido = usuarios.some(x => x.correo.toLowerCase() === correo.toLowerCase() && x.id !== id);
+        const passwordValido = password.length >= 10;
 
         const ok = [
             setErr('nombre', nombre ? '' : 'Ingresa el nombre del usuario.'),
             setErr('empresa', empresa ? '' : 'Ingresa la empresa.'),
-            setErr('correo', !correoValido ? 'Ingresa un correo válido.' : (correoRepetido ? 'Ya existe una cuenta con ese correo.' : ''))
+            setErr('correo', !correoValido ? 'Ingresa un correo válido.' : (correoRepetido ? 'Ya existe una cuenta con ese correo.' : '')),
+            setErr('password', (!id || password) && !passwordValido ? 'La contraseña debe tener al menos 10 caracteres.' : '')
         ].every(Boolean);
         if (!ok) return;
 
+        let credencial = {};
+        if (password) {
+            try {
+                credencial = await window.CMAuth.crearCredencial(password);
+            } catch (error) {
+                setErr('password', error.message || 'No se pudo proteger la contraseña.');
+                return;
+            }
+        }
         if (id) {
             const idx = usuarios.findIndex(x => x.id === id);
             if (idx === -1) return;
-            usuarios[idx] = { ...usuarios[idx], nombre, empresa, correo, rol };
-            registrarAuditoria('Usuario modificado (HU-042)', `${nombre} • ${empresa} • ${rol}`);
+            usuarios[idx] = { ...usuarios[idx], nombre, empresa, correo: correo.toLowerCase(), rol, verificado, permisos, ...credencial };
+            registrarAuditoria('Usuario modificado', `${nombre} • ${empresa} • ${rol}`);
             mostrarToast(`✓ Cuenta de ${nombre} actualizada.`);
         } else {
-            usuarios.push({ id: 'u' + Date.now(), nombre, empresa, correo, rol, activo: true, motivoSuspension: '' });
-            registrarAuditoria('Cuenta creada (HU-042)', `${nombre} • ${empresa} • ${rol}`);
+            usuarios.push({
+                id: 'u' + Date.now(),
+                nombre,
+                empresa,
+                correo: correo.toLowerCase(),
+                rol,
+                activo: true,
+                motivoSuspension: '',
+                estadoAprobacion: ['comprador', 'receptor'].includes(rol) ? 'pendiente' : undefined,
+                verificado,
+                permisos,
+                ...credencial
+            });
+            registrarAuditoria('Cuenta creada', `${nombre} • ${empresa} • ${rol}`);
             mostrarToast(`✓ Cuenta creada para ${nombre}.`);
         }
         guardarStorage(KEYS.USUARIOS, usuarios);
         limpiarFormUsuario();
         renderUsuarios();
+        window.CMRol.actualizar();
+    });
+
+    document.getElementById('usr-rol')?.addEventListener('change', (event) => {
+        const interno = ['admin', 'soporte'].includes(event.target.value);
+        document.getElementById('usr-permisos-internos').hidden = !interno;
+        if (!interno) {
+            document.getElementById('usr-verificado').checked = false;
+            document.getElementById('usr-permiso-admin').checked = false;
+            document.getElementById('usr-permiso-soporte').checked = false;
+        }
     });
 
     renderUsuarios();

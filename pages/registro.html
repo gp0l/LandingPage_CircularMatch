@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B3A82">
+    <title>Registro de empresa - CircularMatch</title>
+    <script src="../js/auth.js"></script>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="icon" href="../favicon.ico" sizes="any">
+</head>
+<body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+    <header class="header">
+        <a href="index.html" class="logo" aria-label="CircularMatch, ir al inicio">
+            <span>CircularMatch</span>
+        </a>
+        <nav class="nav" aria-label="Principal">
+            <a href="index.html">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="ayuda.html">Ayuda</a>
+        </nav>
+    </header>
+
+    <main id="contenido-principal" class="content-section" tabindex="-1">
+        <section class="registration-card" aria-labelledby="registro-titulo">
+            <div class="page-header">
+                <h1 id="registro-titulo">Registra tu empresa</h1>
+                <p>Selecciona uno de los dos perfiles disponibles. La información de la empresa quedará pendiente de revisión por Administración.</p>
+            </div>
+            <div id="registro-mensaje" class="cm-toast" role="status" aria-live="polite"></div>
+            <form id="form-registro" novalidate>
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="reg-nombre">Nombre de contacto *</label>
+                        <input id="reg-nombre" name="nombre" autocomplete="name" required>
+                        <span class="field-error" id="err-reg-nombre" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-empresa">Razón social *</label>
+                        <input id="reg-empresa" name="empresa" autocomplete="organization" required>
+                        <span class="field-error" id="err-reg-empresa" role="alert"></span>
+                    </div>
+                </div>
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="reg-correo">Correo corporativo *</label>
+                        <input id="reg-correo" name="correo" type="email" autocomplete="email" required>
+                        <span class="field-error" id="err-reg-correo" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-ruc">RUC *</label>
+                        <input id="reg-ruc" name="ruc" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required aria-describedby="reg-ruc-ayuda">
+                        <span class="field-hint" id="reg-ruc-ayuda">Ingresa los 11 dígitos. Administración verificará la información.</span>
+                        <span class="field-error" id="err-reg-ruc" role="alert"></span>
+                    </div>
+                </div>
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="reg-password">Contraseña *</label>
+                        <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="reg-password-ayuda">
+                        <span class="field-hint" id="reg-password-ayuda">Usa al menos 10 caracteres.</span>
+                        <span class="field-error" id="err-reg-password" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-confirmar">Confirma la contraseña *</label>
+                        <input id="reg-confirmar" name="confirmar" type="password" autocomplete="new-password" minlength="10" required>
+                        <span class="field-error" id="err-reg-confirmar" role="alert"></span>
+                    </div>
+                </div>
+                <div class="cm-form-row">
+                    <div class="form-group">
+                        <label for="reg-perfil">Perfil *</label>
+                        <select id="reg-perfil" name="perfil" required>
+                            <option value="">Selecciona un perfil</option>
+                            <option value="comprador">Vendedor</option>
+                            <option value="receptor">Receptor</option>
+                        </select>
+                        <span class="field-error" id="err-reg-perfil" role="alert"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-rubro">Rubro de la empresa *</label>
+                        <input id="reg-rubro" name="rubro" required>
+                        <span class="field-error" id="err-reg-rubro" role="alert"></span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="reg-ubicacion">Distrito y ciudad *</label>
+                    <input id="reg-ubicacion" name="ubicacion" autocomplete="address-level2" required>
+                    <span class="field-error" id="err-reg-ubicacion" role="alert"></span>
+                </div>
+                <button type="submit" class="btn-primary">Enviar registro para revisión</button>
+            </form>
+            <p class="auth-register-link">¿Ya tienes cuenta? <a href="login.html">Inicia sesión</a>.</p>
+        </section>
+    </main>
+    <footer class="footer"><p>© 2026 CircularMatch — Plataforma B2B de Economía Circular</p></footer>
+    <script src="../js/data.js"></script>
+    <script src="../js/registro.js"></script>
+</body>
+</html>

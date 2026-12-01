@@ -46,20 +46,20 @@ Fuente de requisitos: informe TB1 (48 HU, 192 criterios de aceptación). Código
 | **HU-010** Coordinación y programación del recojo · CA02 | El usuario debe poder seleccionar la fecha y registrar el horario acordado. | ✅ Cumple | `#rec-fecha` (mínimo = hoy) y `#rec-horario` |
 | **HU-010** Coordinación y programación del recojo · CA03 | El usuario debe poder indicar las condiciones acordadas para el recojo. | ✅ Cumple | `#rec-cond` condiciones del recojo |
 | **HU-010** Coordinación y programación del recojo · CA04 | El sistema debe guardar la coordinación, asociarla al material y mostrar el estado del recojo. | ✅ Cumple | `guardarCoordinacion` + estado «Coordinado» visible en el lote y en Impacto |
-| **HU-011** Confirmación de entrega · CA01 | El sistema debe permitir registrar la entrega. | ✅ Cumple | Select de estado → «Cerrado / Entrega confirmada» |
-| **HU-011** Confirmación de entrega · CA02 | La entrega debe asociarse al material. | ✅ Cumple | El cambio se aplica sobre el propio material (`lista[idx]`) |
-| **HU-011** Confirmación de entrega · CA03 | El sistema debe registrar la fecha de entrega. | ✅ Cumple | Se guarda `m.fechaEntrega` |
-| **HU-011** Confirmación de entrega · CA04 | El estado del material debe actualizarse después de confirmar la entrega. | ✅ Cumple | Estado + entrada de historial (`CM.registrarCambio`) |
-| **HU-012** Seguimiento del destino del material · CA01 | El sistema debe registrar el destino informado del material. | ✅ Cumple | `#form-destino` (lote cerrado) y «Actualizar seguimiento» en la constancia |
+| **HU-011** Confirmación de entrega · CA01 | El sistema debe permitir registrar la entrega. | ✅ Cumple | La empresa receptora confirma desde Mis publicaciones o la ficha, solo después de registrar el recojo como realizado |
+| **HU-011** Confirmación de entrega · CA02 | La entrega debe asociarse al material. | ✅ Cumple | `CM.confirmarEntrega` guarda la empresa receptora y el registro en el material; el catálogo conserva la ficha entregada |
+| **HU-011** Confirmación de entrega · CA03 | El sistema debe registrar la fecha de entrega. | ✅ Cumple | La fecha de entrega y su confirmación se consultan en la ficha del material entregado |
+| **HU-011** Confirmación de entrega · CA04 | El estado del material debe actualizarse después de confirmar la entrega. | ✅ Cumple | El material pasa a cerrado, se registra el historial y la coordinación pasa a «Entregado» |
+| **HU-012** Seguimiento del destino del material · CA01 | El sistema debe registrar el destino informado del material. | ✅ Cumple | `#form-destino` y el formulario del receptor validan y guardan el destino en el lote cerrado |
 | **HU-012** Seguimiento del destino del material · CA02 | El destino debe asociarse con el material entregado. | ✅ Cumple | `m.destino` dentro del material entregado |
-| **HU-012** Seguimiento del destino del material · CA03 | El usuario debe poder consultar el destino. | ✅ Cumple | Visible en el modal del lote y en la constancia ESG |
+| **HU-012** Seguimiento del destino del material · CA03 | El usuario debe poder consultar el destino. | ✅ Cumple | Visible en la gestión del lote, la ficha del catálogo y la constancia ESG |
 | **HU-012** Seguimiento del destino del material · CA04 | La información debe mantenerse disponible después de la entrega. | ✅ Cumple | Persiste en localStorage tras la entrega |
-| **HU-013** Consulta del catálogo de materiales · CA01 | El sistema debe mostrar los materiales disponibles. | ✅ Cumple | `grid-catalogo` renderiza todos los materiales no suspendidos |
+| **HU-013** Consulta del catálogo de materiales · CA01 | El sistema debe mostrar los materiales disponibles. | ✅ Cumple | `grid-catalogo` reúne todos los lotes publicados no suspendidos, incluidos los entregados |
 | **HU-013** Consulta del catálogo de materiales · CA02 | Cada material debe mostrar información básica. | ✅ Cumple | Nombre, ubicación/distancia, cantidad, precio, proveedor, estado |
 | **HU-013** Consulta del catálogo de materiales · CA03 | El catálogo debe organizar los materiales de forma clara. | ✅ Cumple | Grilla + filtros laterales + orden + chips |
-| **HU-013** Consulta del catálogo de materiales · CA04 | El usuario debe poder seleccionar un material para consultar sus detalles. | ✅ Cumple | «Ver ficha técnica y contactar» abre el modal |
+| **HU-013** Consulta del catálogo de materiales · CA04 | El usuario debe poder seleccionar un material para consultar sus detalles. | ✅ Cumple | La ficha técnica o «Consultar material entregado» abre el detalle; Mis publicaciones enlaza al catálogo central |
 | **HU-014** Búsqueda por tipo de material · CA01 | El sistema debe permitir seleccionar o ingresar un tipo de material. | ✅ Cumple | Checkboxes de categoría y buscador de texto |
-| **HU-014** Búsqueda por tipo de material · CA02 | El sistema debe mostrar materiales relacionados con la búsqueda. | ✅ Cumple | `filtrarYOrdenar()` recalcula en cada cambio |
+| **HU-014** Búsqueda por tipo de material · CA02 | El sistema debe mostrar materiales relacionados con la búsqueda. | ✅ Cumple | `filtrarYOrdenar()` recalcula en cada cambio y explica cuándo no hay publicaciones afines |
 | **HU-014** Búsqueda por tipo de material · CA03 | Los resultados deben excluir materiales no relacionados. | ✅ Cumple | Los filtros se combinan con AND y excluyen lo no coincidente |
 | **HU-014** Búsqueda por tipo de material · CA04 | El usuario debe poder consultar los detalles de los resultados. | ✅ Cumple | Cada resultado abre su ficha |
 | **HU-015** Filtro por ubicación y disponibilidad · CA01 | El sistema debe permitir indicar una ubicación y filtrar por disponibilidad. | ✅ Cumple | `#filtro-ubicacion`, «Solo disponibles» y distancia máxima |
@@ -67,7 +67,7 @@ Fuente de requisitos: informe TB1 (48 HU, 192 criterios de aceptación). Código
 | **HU-015** Filtro por ubicación y disponibilidad · CA03 | Los resultados deben mostrar la ubicación y la cantidad disponible de cada material. | ✅ Cumple | Tarjeta muestra 📍 ubicación y cantidad |
 | **HU-015** Filtro por ubicación y disponibilidad · CA04 | El usuario debe poder modificar o retirar los filtros aplicados. | ✅ Cumple | Chips con ✕, «Limpiar filtros» y «Mostrar todos» |
 | **HU-016** Consulta de ficha e información técnica del material · CA01 | La ficha debe mostrar el tipo de material, la cantidad disponible, el estado y la ubicación. | ✅ Cumple | Ficha: tipo, cantidad, estado y ubicación |
-| **HU-016** Consulta de ficha e información técnica del material · CA02 | La ficha debe mostrar las características técnicas registradas y asociadas al material. | ✅ Cumple | «Especificaciones técnicas» desde `m.caracteristicas` |
+| **HU-016** Consulta de ficha e información técnica del material · CA02 | La ficha debe mostrar las características técnicas registradas y asociadas al material. | ✅ Cumple | «Especificaciones técnicas» indica los valores registrados y señala los datos omitidos o no informados |
 | **HU-016** Consulta de ficha e información técnica del material · CA03 | El usuario debe poder acceder a la información técnica desde el catálogo o desde la ficha. | ✅ Cumple | Se abre desde la tarjeta o desde `?ver=` (alertas) |
 | **HU-016** Consulta de ficha e información técnica del material · CA04 | La información debe mostrarse de manera organizada. | ✅ Cumple | `dl.ficha-dl` por secciones |
 | **HU-017** Comparación de materiales · CA01 | El sistema debe permitir seleccionar materiales para comparar. | ✅ Cumple | Checkbox «Comparar este material» (2 a 3) |
@@ -78,14 +78,16 @@ Fuente de requisitos: informe TB1 (48 HU, 192 criterios de aceptación). Código
 | **HU-018** Consulta de precio · CA02 | El precio debe estar asociado al material. | ✅ Cumple | `m.precio` dentro del material |
 | **HU-018** Consulta de precio · CA03 | El precio debe mostrarse en la ficha del material. | ✅ Cumple | «Condición económica» en la ficha |
 | **HU-018** Consulta de precio · CA04 | El usuario debe poder comparar precios entre diferentes opciones. | ✅ Cumple | Orden por precio y fila de precio en el comparador |
-| **HU-019** Consulta de condiciones de transporte · CA01 | El sistema debe mostrar las condiciones de entrega registradas. | ✅ Cumple | «Condiciones de retiro y logística» desde `m.transporte` |
+| **HU-019** Consulta de condiciones de transporte · CA01 | El sistema debe mostrar las condiciones de entrega registradas. | ✅ Cumple | «Condiciones de retiro y logística» desde `m.transporte`; si no hay, informa que no fueron registradas |
 | **HU-019** Consulta de condiciones de transporte · CA02 | La información debe estar asociada al material. | ✅ Cumple | Guardado dentro del material |
 | **HU-019** Consulta de condiciones de transporte · CA03 | El usuario debe poder consultar las condiciones antes de contactar al proveedor. | ✅ Cumple | Visible en la ficha antes de las pestañas de contacto |
 | **HU-019** Consulta de condiciones de transporte · CA04 | La información debe mostrarse junto con los datos del material. | ✅ Cumple | Se muestra junto a cantidad, precio y ubicación |
-| **HU-020** Consulta de empresas verificadas · CA01 | El sistema debe mostrar información disponible de la empresa oferente. | ✅ Cumple | Ficha: nombre, RUC, rubro, ubicación y descripción de la empresa |
-| **HU-020** Consulta de empresas verificadas · CA02 | El sistema debe indicar si el perfil está validado. | ✅ Cumple | Badge «✓ Verificada» / «En validación» |
-| **HU-020** Consulta de empresas verificadas · CA03 | El usuario debe poder acceder al perfil desde un material. | ✅ Cumple | Datos de la empresa dentro de la ficha del material |
-| **HU-020** Consulta de empresas verificadas · CA04 | La información de validación debe mostrarse claramente. | ✅ Cumple | Badges con texto e ícono (no solo color) |
+| **HU-020** Consulta de empresas verificadas · CA01 | El sistema debe mostrar información disponible de la empresa oferente. | ✅ Cumple | «Consultar perfil de empresa» muestra nombre, RUC, rubro, ubicación, descripción y publicaciones |
+| **HU-020** Consulta de empresas verificadas · CA02 | El sistema debe indicar si el perfil está validado. | ✅ Cumple | El perfil diferencia empresa verificada de empresa en validación y explica el estado |
+| **HU-020** Consulta de empresas verificadas · CA03 | El usuario debe poder acceder al perfil desde un material. | ✅ Cumple | Acción «Consultar perfil de empresa» dentro de la ficha del material |
+| **HU-020** Consulta de empresas verificadas · CA04 | La información de validación debe mostrarse claramente. | ✅ Cumple | Badges con texto e ícono (no solo color), y detalle explícito para ambos estados |
+| **HU-020** Selección de empresa oferente desde ficha · CA01 | El usuario debe poder seleccionar a la empresa que ofrece el material. | ✅ Cumple | «Seleccionar empresa oferente» identifica la empresa para continuar con contacto y coordinación |
+| **HU-014** Búsqueda sin publicaciones afines · CA05 | Si no hay publicaciones afines, el sistema debe informar que no hay disponibilidad coincidente. | ✅ Cumple | Estado vacío contextual para búsqueda sin resultados y sugerencias para ajustar la consulta |
 | **HU-021** Alertas de disponibilidad · CA01 | El sistema debe generar alertas cuando exista una disponibilidad relacionada. | ✅ Cumple | `agregarAlerta` al publicar + alertas semilla |
 | **HU-021** Alertas de disponibilidad · CA02 | La alerta debe indicar el material disponible. | ✅ Cumple | Título y detalle indican el material |
 | **HU-021** Alertas de disponibilidad · CA03 | La alerta debe permitir acceder a la información del material. | ✅ Cumple | `urlDestino` → `catalogo.html?ver=ID` abre la ficha |
@@ -207,9 +209,19 @@ Fuente de requisitos: informe TB1 (48 HU, 192 criterios de aceptación). Código
 - **D4** `catalogo.js` vuelve a renderizar toda la grilla al marcar «Comparar» y se pierde el foco de teclado.
 - **D5** `publicaciones.js` tiene `CM.guardarMateriales(lista)` duplicado y comentarios repetidos; `ayuda.html` muestra el enlace Admin sin `hidden` hasta que carga `rol.js`.
 
+## Escenarios de cuentas y roles verificados
+
+| Escenario | Resultado | Evidencia |
+|---|---|---|
+| Consultar una cuenta eliminada | Cumple | La cuenta se conserva archivada y «Consultar información» muestra nombre, empresa, correo, último rol, fecha y motivo |
+| Crear una cuenta nueva | Cumple | El formulario valida los campos y el botón principal se identifica como «Crear» |
+| Desactivar una cuenta e intentar acceder | Cumple | La cuenta queda inactiva y `rol.js` muestra el bloqueo al cambiar al rol asociado |
+| Asignar o modificar el rol de una cuenta registrada | Cumple | El cambio queda pendiente hasta seleccionar «Guardar rol»; la actualización se registra en auditoría |
+| Ingresar a configuraciones generales | Cumple | Con rol Administrador, abrir la pestaña «Configuraciones generales y auditoría»; la sección presenta los parámetros operativos |
+
 ## Escenarios Gherkin con brecha (fuera de los CA, pero parte de la HU)
 
 - **HU-002 Esc. 2** Categoría no seleccionada: el select no tiene opción vacía.
 - **HU-007 Esc. 3** Perfil inexistente: `mostrarPerfilEmpresa` retorna en silencio.
-- **HU-011 Esc. 2** Material no entregado: se puede cerrar un lote sin recojo coordinado.
+- **HU-011 Esc. 2** Intento de confirmar antes de realizar el recojo: se rechaza la acción, se informa que el recojo está pendiente y no se cierra ni modifica el material.
 - **HU-001 Esc. 1 / HU-005 Esc. 1** El botón dice «Guardar publicación» en vez de «Registrar» / «Publicar».

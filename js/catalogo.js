@@ -10,9 +10,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const grid = document.getElementById('grid-catalogo');
     if (!grid || !window.CM) return;
 
-     const materiales = CM.leerMateriales().filter(m => !m.suspendida);
+    const cuentas = window.CMAuth.leerUsuarios();
+    const cuentasComerciales = cuentas.filter(cuenta =>
+       ['comprador', 'receptor'].includes(cuenta.rol)
+    );
+    const propietariosEliminados = new Set(
+       cuentas.filter(cuenta => cuenta.eliminado === true).map(cuenta => cuenta.id)
+    );
+    const empresasConCuentasNoEliminadas = new Set(
+       cuentasComerciales
+           .filter(cuenta => cuenta.eliminado !== true && cuenta.empresaId)
+           .map(cuenta => cuenta.empresaId)
+    );
+    const empresasSinCuentasActivas = new Set(
+       cuentasComerciales
+           .filter(cuenta =>
+               cuenta.eliminado === true &&
+               cuenta.empresaId &&
+               !empresasConCuentasNoEliminadas.has(cuenta.empresaId)
+           )
+           .map(cuenta => cuenta.empresaId)
+    );
+    const materiales = CM.leerMateriales().filter(material => {
+       if (material.suspendida) return false;
+       if (material.propietarioId && propietariosEliminados.has(material.propietarioId)) return false;
+       return !material.empresaId || !empresasSinCuentasActivas.has(material.empresaId);
+    });
     const empresas = CM.leerEmpresas();
     const categorias = CM.leerCategoriasActivas();
+
+    window.addEventListener('storage', event => {
+       if (event.key === 'cm_adm_usuarios_v1') window.location.reload();
+    });
 
     const buscador = document.getElementById('buscador');
     const formBuscar = document.getElementById('form-buscar');
@@ -27,6 +56,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const resumenResultados = document.getElementById('resumen-resultados');
     const chipsContainer = document.getElementById('chips-filtros');
     const vacioBox = document.getElementById('catalogo-vacio');
+    const vacioTitulo = document.getElementById('catalogo-vacio-titulo');
+    const vacioMensaje = document.getElementById('catalogo-vacio-mensaje');
 
     // Sincronizar radio máximo con configuración del Administrador (HU-048)
     const cfgAdmin = CM.leerConfigAdmin();
@@ -71,6 +102,44 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
+    function renderPerfilEmpresa(emp) {
+        const publicaciones = materiales.filter(m => m.empresaId === emp.id).length;
+        const estadoValidacion = emp.validada
+            ? '<span class="tag-verified">✓ Empresa verificada</span>'
+            : '<span class="tag-unverified">En validación</span>';
+        const detalleValidacion = emp.validada
+            ? 'CircularMatch validó el perfil de esta empresa.'
+            : 'La información del perfil está disponible, pero la empresa aún no cuenta con validación de CircularMatch.';
+
+        return `
+            <section class="ficha-perfil-empresa" id="perfil-empresa-ficha" hidden aria-label="Perfil de empresa oferente">
+                <h3>Perfil de empresa oferente</h3>
+                <p>${estadoValidacion}</p>
+                <p>${detalleValidacion}</p>
+                <dl class="ficha-dl">
+                    <div><dt>Empresa</dt><dd>${datoVisible(emp.nombre, 'No informada')}</dd></div>
+                    <div><dt>RUC</dt><dd>${datoVisible(emp.ruc, 'No informado')}</dd></div>
+                    <div><dt>Rubro</dt><dd>${datoVisible(emp.rubro, 'No informado')}</dd></div>
+                    <div><dt>Ubicación</dt><dd>${datoVisible(emp.ubicacion, 'No informada')}</dd></div>
+                    <div><dt>Publicaciones en el catálogo</dt><dd>${publicaciones}</dd></div>
+                </dl>
+                <p>${datoVisible(emp.descripcion, 'La empresa no registró una descripción de perfil.')}</p>
+            </section>
+        `;
+    }
+
+    function obtenerPares(datos) {
+        return Array.isArray(datos)
+            ? datos.filter(dato => Array.isArray(dato) && dato.length > 0)
+            : [];
+    }
+
+    function datoVisible(valor, noInformado = 'No informado') {
+        return valor == null || String(valor).trim() === ''
+            ? noInformado
+            : CM.esc(valor);
+    }
+
     function obtenerFiltros() {
         const catsMarcadas = Array.from(document.querySelectorAll('input[name="cat"]:checked')).map(cb => cb.value);
         return {
@@ -101,7 +170,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (f.texto) {
                 const bolsa = CM.normalizar([
                     m.nombre, m.tipo, m.ubicacion, m.infoAdicional, emp.nombre, emp.rubro,
-                    ...(m.caracteristicas || []).flat()
+                        m.destino ? m.destino.texto : '',
+                    ...obtenerPares(m.caracteristicas).flat()
                 ].join(' '));
                 if (!bolsa.includes(f.texto)) return false;
             }
@@ -179,6 +249,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (filtrados.length === 0) {
             grid.innerHTML = '';
+            if (vacioTitulo && vacioMensaje) {
+                if (f.texto) {
+                    vacioTitulo.textContent = 'No hay publicaciones afines';
+                    vacioMensaje.textContent = `Con la búsqueda y los filtros aplicados, no hay publicaciones afines disponibles para "${buscador.value.trim()}". Prueba con otro término o ajusta los filtros.`;
+                } else if (f.soloDisponible) {
+                    vacioTitulo.textContent = 'No hay materiales disponibles con estos criterios';
+                    vacioMensaje.textContent = 'No encontramos lotes disponibles que coincidan con los filtros seleccionados. Puedes ampliar la ubicación o quitar filtros.';
+                } else {
+                    vacioTitulo.textContent = 'No encontramos materiales con esos criterios';
+                    vacioMensaje.textContent = 'Prueba ampliando el radio de distancia o quitando alguno de los filtros activos.';
+                }
+            }
             if (vacioBox) vacioBox.hidden = false;
             return;
         }
@@ -186,9 +268,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         grid.innerHTML = filtrados.map(m => {
             const emp = getEmpresa(m.empresaId);
-            const estadoBadge = m.estado === 'disponible'
-                ? '<span class="tag-status success">Disponible</span>'
-                : '<span class="tag-status warning">En negociación</span>';
+            const estadoBadge = m.estado === 'cerrado'
+                ? '<span class="tag-status success">Entrega confirmada</span>'
+                : m.estado === 'negociacion'
+                    ? '<span class="tag-status warning">En negociación</span>'
+                    : '<span class="tag-status success">Disponible</span>';
             const verifBadge = emp.validada
                 ? '<span class="tag-verified">✓ Verificada</span>'
                 : '<span class="tag-unverified">En validación</span>';
@@ -213,7 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <p class="text-sm card-proveedor">Proveedor: <strong>${CM.esc(emp.nombre)}</strong></p>
 
                         <button type="button" class="btn-secondary block" data-ver-ficha="${CM.esc(m.id)}">
-                            Ver ficha técnica y contactar
+                            ${m.estado === 'cerrado' ? 'Consultar material entregado' : 'Ver ficha técnica y contactar'}
                         </button>
 
                         <label class="compare-check">
@@ -263,6 +347,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const m = materiales.find(item => item.id === materialId);
         if (!m || !modalFicha || !fichaCuerpo) return;
         const emp = getEmpresa(m.empresaId);
+        const distancia = m.distanciaKm == null || String(m.distanciaKm).trim() === ''
+            ? null
+            : Number(m.distanciaKm);
 
         if (fichaTitulo) fichaTitulo.textContent = m.nombre;
 
@@ -270,13 +357,24 @@ document.addEventListener('DOMContentLoaded', () => {
             ? `<img class="ficha-img" src="../${CM.esc(m.imagen)}" alt="${CM.esc(m.imagenAlt || m.nombre)}">`
             : '';
 
-        const specsHtml = (m.caracteristicas || []).map(([k, v]) => `
-            <div><dt>${CM.esc(k)}</dt><dd>${CM.esc(v)}</dd></div>
+        const caracteristicas = obtenerPares(m.caracteristicas);
+        const specsHtml = caracteristicas.map(([k, v]) => `
+            <div><dt>${datoVisible(k, 'Dato técnico')}</dt><dd>${datoVisible(v, 'Dato técnico no informado')}</dd></div>
         `).join('');
 
-        const transpHtml = (m.transporte || []).map(([k, v]) => `
-            <li><strong>${CM.esc(k)}:</strong> ${CM.esc(v)}</li>
+        const condicionesTransporte = obtenerPares(m.transporte);
+        const transpHtml = condicionesTransporte.map(([k, v]) => `
+            <li><strong>${datoVisible(k, 'Condición')}:</strong> ${datoVisible(v, 'No registrada')}</li>
         `).join('');
+        const entregaHtml = m.estado === 'cerrado' ? `
+            <h3>Entrega confirmada</h3>
+            <dl class="ficha-dl">
+                <div><dt>Fecha de entrega</dt><dd>${CM.esc(m.fechaEntrega || 'No disponible')}</dd></div>
+                <div><dt>Empresa receptora</dt><dd>${CM.esc(m.confirmacionEntrega ? m.confirmacionEntrega.empresa : 'No disponible')}</dd></div>
+                <div><dt>Destino informado</dt><dd>${CM.esc(m.destino ? m.destino.texto : 'Aún no informado')}</dd></div>
+                ${m.destino ? `<div><dt>Destino registrado el</dt><dd>${CM.esc(m.destino.fecha)}</dd></div>` : ''}
+            </dl>
+        ` : '';
 
         const contactoHtml = typeof window.renderSeccionContactoFicha === 'function'
             ? window.renderSeccionContactoFicha(m.id, m.nombre, emp.nombre)
@@ -285,35 +383,52 @@ document.addEventListener('DOMContentLoaded', () => {
         fichaCuerpo.innerHTML = `
             ${imgHtml}
             <div class="tags ficha-tags">
-                <span class="tag-status ${m.estado === 'disponible' ? 'success' : 'warning'}">
-                    ${m.estado === 'disponible' ? 'Disponible' : 'En negociación'}
+                <span class="tag-status ${m.estado === 'negociacion' ? 'warning' : 'success'}">
+                    ${m.estado === 'cerrado' ? 'Entrega confirmada' : m.estado === 'negociacion' ? 'En negociación' : 'Disponible'}
                 </span>
                 ${emp.validada ? '<span class="tag-verified">✓ Empresa verificada</span>' : '<span class="tag-unverified">En validación</span>'}
             </div>
 
             <dl class="ficha-dl">
-                <div><dt>Cantidad disponible</dt><dd>${CM.esc(CM.formatoCantidad(m))}</dd></div>
+                <div><dt>${m.estado === 'cerrado' ? 'Cantidad entregada' : 'Cantidad disponible'}</dt><dd>${CM.esc(CM.formatoCantidad(m))}</dd></div>
                 <div><dt>Condición económica</dt><dd>${CM.esc(CM.formatoPrecio(m))}</dd></div>
-                <div><dt>Ubicación del lote</dt><dd>${CM.esc(m.ubicacion)} (${Number(m.distanciaKm).toFixed(1)} km)</dd></div>
-                <div><dt>Tipo de material</dt><dd>${CM.esc(m.tipo)}</dd></div>
+                <div><dt>Ubicación del lote</dt><dd>${datoVisible(m.ubicacion, 'No registrada')}${Number.isFinite(distancia) ? ` (${distancia.toFixed(1)} km)` : ''}</dd></div>
+                <div><dt>Tipo de material</dt><dd>${datoVisible(m.tipo, 'Dato técnico no informado')}</dd></div>
                 ${(() => { const c = categorias.find(x => x.id === m.categoria); return c ? `<div><dt>Categoría</dt><dd>${CM.esc(c.nombre)}</dd></div>` : ''; })()}
             </dl>
             ${m.fichaPdf ? `<p class="ficha-nota"><strong>Ficha técnica PDF:</strong> 📄 ${CM.esc(m.fichaPdf.nombre)} (${CM.esc(String(m.fichaPdf.mb).replace('.', ','))} MB)</p>` : ''}
 
-            ${m.infoAdicional ? `<p class="ficha-nota"><strong>Observaciones técnicas:</strong> ${CM.esc(m.infoAdicional)}</p>` : ''}
+            <p class="ficha-nota"><strong>Observaciones técnicas:</strong> ${datoVisible(m.infoAdicional, 'No se proporcionaron observaciones técnicas.')}</p>
 
             <h3>Empresa oferente</h3>
             <p class="ficha-empresa">
                 <strong>${CM.esc(emp.nombre)}</strong> (RUC ${CM.esc(emp.ruc)}) — ${CM.esc(emp.rubro)} • ${CM.esc(emp.ubicacion)}
             </p>
             ${emp.descripcion ? `<p class="text-sm">${CM.esc(emp.descripcion)}</p>` : ''}
+            <div class="ficha-empresa-acciones">
+               <button type="button" class="btn-secondary" id="btn-ver-perfil-empresa" aria-expanded="false" aria-controls="perfil-empresa-ficha">
+                   Consultar perfil de empresa
+               </button>
+               ${m.estado === 'cerrado' ? '' : `
+                   <button type="button" class="btn-primary" id="btn-seleccionar-oferente">
+                       Seleccionar empresa oferente
+                   </button>
+               `}
+            </div>
+            ${renderPerfilEmpresa(emp)}
+            <p class="cm-coord-resumen" id="aviso-empresa-seleccionada" role="status" hidden></p>
 
             <h3>Especificaciones técnicas</h3>
-            <dl class="ficha-dl">${specsHtml || '<div><dt>Detalle</dt><dd>Según ficha base</dd></div>'}</dl>
+            ${specsHtml
+                ? `<dl class="ficha-dl">${specsHtml}</dl>`
+                : '<p class="cm-empty-msg">Información técnica adicional no disponible para este material.</p>'}
 
             <h3>Condiciones de retiro y logística</h3>
-            <ul class="lista-simple">${transpHtml}</ul>
+            ${transpHtml
+                ? `<ul class="lista-simple">${transpHtml}</ul>`
+                : '<p class="cm-empty-msg"><strong>Aviso:</strong> No hay información disponible; las condiciones logísticas no están registradas para este material. Consulta con la empresa antes de coordinar el retiro.</p>'}
 
+            ${entregaHtml}
             <div id="ficha-contacto-slot">${contactoHtml}</div>
         `;
 
@@ -321,6 +436,28 @@ document.addEventListener('DOMContentLoaded', () => {
         if (slot && typeof window.bindEventosContactoFicha === 'function') {
             window.bindEventosContactoFicha(slot, m.id, m.nombre, emp.nombre);
         }
+
+        const btnPerfil = fichaCuerpo.querySelector('#btn-ver-perfil-empresa');
+        const perfilEmpresa = fichaCuerpo.querySelector('#perfil-empresa-ficha');
+        btnPerfil?.addEventListener('click', () => {
+            perfilEmpresa.hidden = !perfilEmpresa.hidden;
+            btnPerfil.setAttribute('aria-expanded', String(!perfilEmpresa.hidden));
+            btnPerfil.textContent = perfilEmpresa.hidden ? 'Consultar perfil de empresa' : 'Ocultar perfil de empresa';
+        });
+
+        const btnSeleccionarOferente = fichaCuerpo.querySelector('#btn-seleccionar-oferente');
+        const avisoEmpresaSeleccionada = fichaCuerpo.querySelector('#aviso-empresa-seleccionada');
+        btnSeleccionarOferente?.addEventListener('click', () => {
+            btnSeleccionarOferente.disabled = true;
+            btnSeleccionarOferente.textContent = 'Empresa oferente seleccionada';
+            avisoEmpresaSeleccionada.textContent = `Seleccionaste a ${emp.nombre} para este material. Puedes continuar desde las opciones de contacto y coordinación.`;
+            avisoEmpresaSeleccionada.hidden = false;
+            const tabSolicitud = slot && slot.querySelector('[data-tab="solicitud"]');
+            if (tabSolicitud) {
+                tabSolicitud.click();
+                slot.scrollIntoView({ block: 'nearest' });
+            }
+        });
 
         if (typeof modalFicha.showModal === 'function') {
             modalFicha.showModal();
@@ -375,8 +512,22 @@ document.addEventListener('DOMContentLoaded', () => {
                             }).join('')}
                         </tr>
                         <tr>
+                            <th scope="row">Condiciones de retiro y logística</th>
+                            ${items.map(i => {
+                                const condiciones = obtenerPares(i.transporte);
+                                return `<td>${condiciones.length
+                                    ? condiciones.map(([k, v]) => `${datoVisible(k, 'Condición')}: ${datoVisible(v, 'No registrada')}`).join('<br>')
+                                    : 'Aviso: no hay información disponible sobre las condiciones logísticas.'}</td>`;
+                            }).join('')}
+                        </tr>
+                        <tr>
                             <th scope="row">Características</th>
-                            ${items.map(i => `<td>${(i.caracteristicas || []).map(([k, v]) => `${CM.esc(k)}: ${CM.esc(v)}`).join('<br>')}</td>`).join('')}
+                            ${items.map(i => {
+                                const caracteristicas = obtenerPares(i.caracteristicas);
+                                return `<td>${caracteristicas.length
+                                    ? caracteristicas.map(([k, v]) => `${datoVisible(k, 'Dato técnico')}: ${datoVisible(v, 'No informado')}`).join('<br>')
+                                    : 'No se registraron datos técnicos'}</td>`;
+                            }).join('')}
                         </tr>
                     </tbody>
                 </table>

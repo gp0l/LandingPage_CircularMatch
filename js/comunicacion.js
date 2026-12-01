@@ -2,7 +2,7 @@
    CircularMatch - Comunicación, Alertas y Entrega
    Cubre: HU-008 (ofertas), HU-009, HU-021 (alertas), HU-022 (solicitud
    de info), HU-023 (chat bidireccional), HU-024 (coordinación entrega),
-   HU-041 (alertas escaladas a Administrador), HU-043 (permisos por rol).
+   HU-043 (permisos por rol).
    ========================================================== */
 document.addEventListener('DOMContentLoaded', () => {
     if (!window.CMComunicacion) return;
@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     function getRolActivo() {
-        return window.CMRol ? window.CMRol.get() : 'generador';
+        return window.CMRol ? window.CMRol.get() : 'comprador';
     }
 
     function getSesionActiva() {
@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ---------------------------------------------------------
-    // 1. BANDEJA DE ALERTAS EN LA CAMPANA 🔔 (HU-009, HU-021, HU-041)
+    // 1. BANDEJA DE ALERTAS EN LA CAMPANA 🔔 (HU-009, HU-021)
     // ---------------------------------------------------------
     const bellBtn = document.querySelector('.btn-icon, .notif-btn, [aria-label*="Notificaciones"]');
     if (bellBtn) {
@@ -148,17 +148,39 @@ document.addEventListener('DOMContentLoaded', () => {
         const matOferta = (window.CM.leerMateriales().find(x => x.id === materialId)) || {};
         const unidadOferta = matOferta.unidad || 'kg';
         const misOfertas = window.CMComunicacion.getOfertas(materialId).filter(o => o.empresa === sesion.empresa);
+        const confirmacion = matOferta.confirmacionEntrega || null;
+
+        if (matOferta.estado === 'cerrado') {
+            return `
+                <section class="cm-ficha-interaccion" aria-label="Seguimiento del material entregado">
+                    <h3>Material entregado</h3>
+                    <div class="cm-coord-resumen" role="status">
+                        <strong>✓ Entrega confirmada</strong>
+                        <p>Este lote se conserva en el catálogo para consulta. Ya no admite nuevas ofertas ni coordinaciones.</p>
+                        ${confirmacion ? `<p>Confirmado por ${esc(confirmacion.empresa)} el ${esc(confirmacion.fecha)}.</p>` : ''}
+                    </div>
+                </section>
+            `;
+        }
 
         // HU-043: Si el usuario está en rol Soporte/Admin o es la propia empresa oferente
         const esPropioLote = sesion.empresa && nombreEmpresa &&
             sesion.empresa.toLowerCase().trim() === nombreEmpresa.toLowerCase().trim();
         const soloLectura = rol === 'soporte' || rol === 'admin' || esPropioLote;
+        const puedeConfirmarEntrega = rol === 'receptor' && !esPropioLote &&
+            Boolean(coord) && (!coord.empresaReceptora || coord.empresaReceptora === sesion.empresa) &&
+            matOferta.estado !== 'cerrado';
+        const coordDeOtroReceptor = rol === 'receptor' && coord && coord.empresaReceptora &&
+            coord.empresaReceptora !== sesion.empresa;
+        const recojoRealizado = coord && (coord.estado === 'Recogido' || coord.estado === 'Entregado');
+        const coordDis = soloLectura || coordDeOtroReceptor || recojoRealizado ||
+            matOferta.estado === 'cerrado' ? 'disabled' : '';
 
         const avisoPermiso = soloLectura
             ? `<p class="cm-aviso-permiso">
                 ${esPropioLote
                     ? '<strong>Lote propio:</strong> Este material pertenece a tu empresa. Gestiona las ofertas y mensajes recibidos desde <em>Mis publicaciones</em>.'
-                    : `<strong>Modo supervisión (${esc(rol.toUpperCase())}):</strong> Cambia a <em>Rol: Receptor (Comprador)</em> para enviar solicitudes o coordinar entregas (HU-043).`}
+                    : `<strong>Modo supervisión (${esc(rol.toUpperCase())}):</strong> Cambia al perfil <em>Receptor</em> para enviar solicitudes o coordinar entregas.`}
                </p>`
             : '';
 
@@ -227,23 +249,44 @@ document.addEventListener('DOMContentLoaded', () => {
                             <small>Registrado el ${esc(coord.registradoEn)}</small>
                         </div>
                     ` : ''}
+                    ${confirmacion ? `
+                        <div class="cm-coord-resumen" role="status">
+                            <strong>✓ Entrega confirmada</strong>
+                            <p style="margin:4px 0;">Confirmada por ${esc(confirmacion.empresa)} el ${esc(confirmacion.fecha)}.</p>
+                        </div>
+                    ` : ''}
+                    ${puedeConfirmarEntrega ? `
+                        <div class="cm-coord-resumen">
+                            ${coord.estado === 'Recogido'
+                                ? `<p>Recojo registrado${coord.fechaRecojoRealizado ? ` el ${esc(coord.fechaRecojoRealizado)}` : ''}. Confirma la recepción para cerrar el lote.</p>`
+                                : '<p>No se puede confirmar la entrega hasta que el recojo se haya realizado y registrado.</p>'}
+                            <button type="button" class="btn-primary" data-confirmar-entrega>
+                                Confirmar que recibí el material
+                            </button>
+                            ${coord.estado === 'Recogido' ? '' : `
+                                <button type="button" class="btn-secondary" data-marcar-recojo>
+                                    Registrar recojo realizado
+                                </button>
+                            `}
+                        </div>
+                    ` : ''}
                     <form id="form-coordinar-entrega" novalidate>
                         <div class="cm-form-row">
                             <div>
                                 <label for="coord-fecha">Fecha de entrega / recojo *</label>
-                                <input type="date" id="coord-fecha" value="${coord ? esc(coord.fechaEntrega) : ''}" ${dis} required>
+                                <input type="date" id="coord-fecha" value="${coord ? esc(coord.fechaEntrega) : ''}" ${coordDis} required>
                                 <span class="error-msg" id="err-coord-fecha" role="alert"></span>
                             </div>
                             <div>
                                 <label for="coord-horario">Horario acordado *</label>
-                                <input type="text" id="coord-horario" placeholder="Ej: 09:00 - 11:00" value="${coord ? esc(coord.horario) : ''}" ${dis} required>
+                                <input type="text" id="coord-horario" placeholder="Ej: 09:00 - 11:00" value="${coord ? esc(coord.horario) : ''}" ${coordDis} required>
                                 <span class="error-msg" id="err-coord-horario" role="alert"></span>
                             </div>
                         </div>
                         <label for="coord-condiciones">Condiciones de transporte y recepción *</label>
-                        <input type="text" id="coord-condiciones" placeholder="Ej: Camión baranda 3t por cuenta del receptor, ingreso por Puerta 2" value="${coord ? esc(coord.condiciones) : ''}" ${dis} required>
+                        <input type="text" id="coord-condiciones" placeholder="Ej: Camión baranda 3t por cuenta del receptor, ingreso por Puerta 2" value="${coord ? esc(coord.condiciones) : ''}" ${coordDis} required>
                         <span class="error-msg" id="err-coord-cond" role="alert"></span>
-                        <button type="submit" class="btn-primary" style="margin-top:10px;" ${dis}>Guardar coordinación de entrega</button>
+                        <button type="submit" class="btn-primary" style="margin-top:10px;" ${coordDis}>Guardar coordinación de entrega</button>
                     </form>
                 </div>
 
@@ -293,6 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const toast = container.querySelector('#cm-feedback-toast');
                 if (toast) {
                     toast.textContent = mensajeToast;
+                    toast.classList.toggle('error', mensajeToast.startsWith('No se pudo'));
                     toast.classList.add('visible');
                     setTimeout(() => toast.classList.remove('visible'), 3500);
                 }
@@ -343,7 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
             txt.removeAttribute('aria-invalid');
             err.textContent = '';
             window.CMComunicacion.enviarMensaje(materialId, txt.value, 'solicitud');
-            if (window.CM && CM.auditar) CM.auditar('Solicitud de información (HU-022)', `${nombreMaterial} → ${nombreEmpresa}`);
+            if (window.CM && CM.auditar) CM.auditar('Solicitud de información', `${nombreMaterial} → ${nombreEmpresa}`);
             refrescar('solicitud', '✓ Solicitud registrada y enviada al proveedor.');
         });
 
@@ -395,10 +439,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 precio,
                 entrega: fEntrega.value.trim()
             });
-            if (window.CM && CM.auditar) CM.auditar('Oferta enviada (HU-008)', `${nombreMaterial}: ${cant} ${mat.unidad || 'kg'}`);
+            if (window.CM && CM.auditar) CM.auditar('Oferta enviada', `${nombreMaterial}: ${cant} ${mat.unidad || 'kg'}`);
             window.CMComunicacion.agregarAlerta({
                 materialId,
-                destinatarioRol: 'generador',
+                destinatarioRol: 'comprador',
                 urlDestino: 'publicaciones.html',
                 textoEnlace: 'Ver ofertas →',
                 titulo: `Nueva oferta para ${nombreMaterial}`,
@@ -433,9 +477,81 @@ document.addEventListener('DOMContentLoaded', () => {
                 horario: fHora.value.trim(),
                 condiciones: fCond.value.trim()
             });
-            if (window.CM && CM.auditar) CM.auditar('Entrega coordinada (HU-024)', `${nombreMaterial} para el ${fFecha.value}`);
+            if (window.CM && CM.auditar) CM.auditar('Entrega coordinada', `${nombreMaterial} para el ${fFecha.value}`);
 
             refrescar('entrega', '✓ Coordinación de entrega guardada y asociada al material.');
+        });
+
+        container.querySelector('[data-confirmar-entrega]')?.addEventListener('click', async () => {
+            const sesion = getSesionActiva();
+            const material = window.CM.leerMateriales().find(m => m.id === materialId);
+            const coordinacion = window.CMComunicacion.getCoordinacion(materialId);
+            if (getRolActivo() !== 'receptor' || !material || !coordinacion ||
+                material.estado === 'cerrado' ||
+                (coordinacion.empresaReceptora && coordinacion.empresaReceptora !== sesion.empresa) ||
+                (sesion.empresa || '').toLowerCase().trim() === (nombreEmpresa || '').toLowerCase().trim()) {
+                refrescar('entrega', 'No se pudo confirmar: verifica tu rol y que el recojo esté coordinado.');
+                return;
+            }
+            if (coordinacion.estado !== 'Recogido') {
+                const toast = container.querySelector('#cm-feedback-toast');
+                toast.textContent = 'No se puede confirmar la entrega porque el recojo aún no se ha realizado. Registra el recojo como realizado primero.';
+                toast.classList.add('error', 'visible');
+                return;
+            }
+
+            const confirmado = window.CMUI
+                ? await window.CMUI.confirmar({
+                    titulo: 'Confirmar recepción del material',
+                    mensaje: `Confirma que ${nombreMaterial} ya fue recogido y recibido por ${sesion.empresa}. El lote quedará cerrado.`,
+                    confirmar: 'Sí, recibí el material'
+                })
+                : window.confirm(`¿Confirmas que ${nombreMaterial} ya fue recogido y recibido?`);
+            if (!confirmado) return;
+
+            try {
+                window.CM.confirmarEntrega(materialId, sesion.empresa);
+            } catch (error) {
+                refrescar('entrega', `No se pudo confirmar la entrega: ${error.message}`);
+                return;
+            }
+            refrescar('entrega', '✓ Recepción confirmada. El lote quedó cerrado y registrado.');
+        });
+
+        container.querySelector('[data-marcar-recojo]')?.addEventListener('click', async () => {
+            const sesion = getSesionActiva();
+            const coordinacion = window.CMComunicacion.getCoordinacion(materialId);
+            if (getRolActivo() !== 'receptor' || !coordinacion ||
+                (coordinacion.empresaReceptora && coordinacion.empresaReceptora !== sesion.empresa)) {
+                refrescar('entrega', 'No se pudo registrar el recojo para esta empresa.');
+                return;
+            }
+            const confirmado = window.CMUI
+                ? await window.CMUI.confirmar({
+                    titulo: 'Registrar recojo realizado',
+                    mensaje: `Confirma que «${nombreMaterial}» ya fue recogido. Esto habilitará la confirmación de recepción.`,
+                    confirmar: 'Sí, el recojo se realizó'
+                })
+                : window.confirm(`¿Confirmas que «${nombreMaterial}» ya fue recogido?`);
+            if (!confirmado) return;
+
+            const actualizacion = window.CMComunicacion.actualizarEstadoCoordinacion(materialId, 'Recogido');
+            if (!actualizacion) {
+                refrescar('entrega', 'No se pudo registrar el recojo. Inténtalo nuevamente.');
+                return;
+            }
+            const material = window.CM.leerMateriales().find(item => item.id === materialId);
+            if (material) {
+                CM.registrarCambio(material, `Recojo realizado el ${actualizacion.fechaRecojoRealizado}`);
+                const lista = window.CM.leerMateriales().map(item => item.id === materialId ? material : item);
+                if (!CM.guardarMateriales(lista)) {
+                    window.CMComunicacion.actualizarEstadoCoordinacion(materialId, 'Coordinado');
+                    refrescar('entrega', 'No se pudo guardar el registro del recojo. Inténtalo nuevamente.');
+                    return;
+                }
+            }
+            if (window.CM && CM.auditar) CM.auditar('Recojo realizado', nombreMaterial);
+            refrescar('entrega', '✓ Recojo registrado. Ya puedes confirmar la recepción del material.');
         });
     };
 });

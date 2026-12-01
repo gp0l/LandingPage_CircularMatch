@@ -124,8 +124,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function puedeEditarSeguimiento() {
-        const rol = window.CMRol ? window.CMRol.get() : 'generador';
-        return rol === 'generador' || rol === 'admin';
+        const rol = window.CMRol ? window.CMRol.get() : 'comprador';
+        return rol === 'comprador' || (window.CMRol && window.CMRol.tienePermiso('administracion'));
     }
 
     function renderPanel() {
@@ -133,23 +133,39 @@ document.addEventListener('DOMContentLoaded', () => {
         const { enriquecidos, categorias, totalToneladas, totalCo2, totalValor } = obtenerDatosCalculados();
 
         // Actualizar KPIs
-        if (kpiToneladas) kpiToneladas.textContent = `${totalToneladas.toFixed(2)} t`;
-        // HU-031/032: se distingue lo confirmado (entregado) de lo potencial (en curso)
-        const entreg = enriquecidos.filter(x => x.estado === 'cerrado');
-        const tonConf = entreg.reduce((a, x) => a + x.toneladas, 0);
-        const co2Conf = entreg.reduce((a, x) => a + x.co2, 0);
-        if (kpiToneladasSub) kpiToneladasSub.textContent = `Confirmado: ${tonConf.toFixed(2)} t • Potencial: ${(totalToneladas - tonConf).toFixed(2)} t`;
+        const MSG_SIN_DATOS = 'Datos insuficientes para calcular';
+        const MSG_SIN_APROVECHADOS = 'Aún no hay materiales aprovechados (Confirmado = 0)';
 
-        if (kpiCo2) kpiCo2.textContent = `${totalCo2.toFixed(2)} t CO₂e`;
-        if (kpiCo2Sub) kpiCo2Sub.textContent = `Confirmado: ${co2Conf.toFixed(2)} t • Potencial: ${(totalCo2 - co2Conf).toFixed(2)} t CO₂e`;
+        // HU-031/033: sin lotes no se puede calcular; se indica de forma explícita
+        if (enriquecidos.length === 0) {
+            if (kpiToneladas) kpiToneladas.textContent = '—';
+            if (kpiToneladasSub) kpiToneladasSub.textContent = MSG_SIN_DATOS;
+            if (kpiCo2) kpiCo2.textContent = '—';
+            if (kpiCo2Sub) kpiCo2Sub.textContent = MSG_SIN_DATOS;
+            if (kpiLotes) kpiLotes.textContent = '—';
+            if (kpiLotesSub) kpiLotesSub.textContent = 'Sin información disponible';
+            if (kpiValor) kpiValor.textContent = '—';
+            if (kpiValorSub) kpiValorSub.textContent = MSG_SIN_DATOS;
+        } else {
+            if (kpiToneladas) kpiToneladas.textContent = `${totalToneladas.toFixed(2)} t`;
+            // HU-031/032: se distingue lo confirmado (entregado) de lo potencial (en curso)
+            const entreg = enriquecidos.filter(x => x.estado === 'cerrado');
+            const tonConf = entreg.reduce((a, x) => a + x.toneladas, 0);
+            const co2Conf = entreg.reduce((a, x) => a + x.co2, 0);
+            // HU-032 esc. 2: mensaje explícito cuando no hay materiales aprovechados
+            const avisoSinAprov = entreg.length === 0 ? ` — ${MSG_SIN_APROVECHADOS}` : '';
+            if (kpiToneladasSub) kpiToneladasSub.textContent = `Confirmado: ${tonConf.toFixed(2)} t • Potencial: ${(totalToneladas - tonConf).toFixed(2)} t${avisoSinAprov}`;
 
-        if (kpiLotes) kpiLotes.textContent = String(enriquecidos.length);
-        const cerrados = enriquecidos.filter(x => x.estado === 'cerrado').length;
-        if (kpiLotesSub) kpiLotesSub.textContent = `${cerrados} cerrados • ${enriquecidos.length - cerrados} en curso`;
+            if (kpiCo2) kpiCo2.textContent = `${totalCo2.toFixed(2)} t CO₂e`;
+            if (kpiCo2Sub) kpiCo2Sub.textContent = `Confirmado: ${co2Conf.toFixed(2)} t • Potencial: ${(totalCo2 - co2Conf).toFixed(2)} t CO₂e${avisoSinAprov}`;
 
-        if (kpiValor) kpiValor.textContent = `S/ ${totalValor.toLocaleString('es-PE', { maximumFractionDigits: 0 })}`;
-        if (kpiValorSub) kpiValorSub.textContent = `Valorización + ahorro disposición`;
-        
+            if (kpiLotes) kpiLotes.textContent = String(enriquecidos.length);
+            const cerrados = entreg.length;
+            if (kpiLotesSub) kpiLotesSub.textContent = `${cerrados} cerrados • ${enriquecidos.length - cerrados} en curso`;
+
+            if (kpiValor) kpiValor.textContent = `S/ ${totalValor.toLocaleString('es-PE', { maximumFractionDigits: 0 })}`;
+            if (kpiValorSub) kpiValorSub.textContent = `Valorización + ahorro disposición`;
+        }
 
         // Tabla de desglose por categoría (HU-032)
         tbodyDesglose.innerHTML = categorias.map(cat => {
@@ -260,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `<ul class="lista-simple">${item.historial.map(h => `<li><small>${CM.esc(h.fecha)}</small> — ${CM.esc(h.descripcion)}</li>`).join('')}</ul>`
                 : '<p class="text-sm">Sin cambios registrados.</p>'}
                  <h3 style="margin-top:1rem;">Actualizar seguimiento</h3>
-            ${!puedeEditarSeguimiento() ? '<p class="cm-aviso-permiso cm-coord-resumen"><strong>Solo lectura (HU-043):</strong> cambia al rol Generador o Administrador para actualizar el seguimiento.</p>' : ''}
+            ${!puedeEditarSeguimiento() ? '<p class="cm-aviso-permiso cm-coord-resumen"><strong>Solo lectura:</strong> solo Vendedor o personal con permiso de Administración puede actualizar el seguimiento.</p>' : ''}
             <form id="form-seguimiento" novalidate ${puedeEditarSeguimiento() ? '' : 'hidden'}>
                 <label for="seg-destino">Destino del material</label>
                 <input type="text" id="seg-destino" value="${CM.esc(item.destino ? item.destino.texto : '')}" placeholder="Ej: Fundición para lingotes">

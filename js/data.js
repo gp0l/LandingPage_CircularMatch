@@ -80,8 +80,8 @@
             ],
             infoAdicional: 'Material limpio, sin aceites ni residuos de soldadura. Se entrega paletizado.',
             transporte: [
-                ['Modalidad', 'Recojo en planta por el comprador'],
-                ['Costo de transporte', 'A cargo del comprador'],
+                ['Modalidad', 'Recojo en planta por el vendedor'],
+                ['Costo de transporte', 'A cargo del vendedor'],
                 ['Horario de recojo', 'Lunes a viernes, 8:00 a 17:00'],
                 ['Carga', 'Montacargas disponible en planta']
             ]
@@ -134,8 +134,8 @@
             ],
             infoAdicional: 'Se entrega en sacos de 25 kg.',
             transporte: [
-                ['Modalidad', 'Recojo en planta por el comprador'],
-                ['Costo de transporte', 'A cargo del comprador'],
+                ['Modalidad', 'Recojo en planta por el vendedor'],
+                ['Costo de transporte', 'A cargo del vendedor'],
                 ['Horario de recojo', 'Lunes a viernes, 8:00 a 16:00'],
                 ['Carga', 'Carga manual']
             ]
@@ -153,7 +153,7 @@
             infoAdicional: 'Fardos de aproximadamente 300 kg.',
             transporte: [
                 ['Modalidad', 'Recojo en planta'],
-                ['Costo de transporte', 'A cargo del comprador'],
+                ['Costo de transporte', 'A cargo del vendedor'],
                 ['Horario de recojo', 'Lunes a viernes, 7:00 a 14:00'],
                 ['Carga', 'Montacargas disponible']
             ]
@@ -170,8 +170,8 @@
             ],
             infoAdicional: 'Precio a consultar con el proveedor.',
             transporte: [
-                ['Modalidad', 'Recojo en planta por el comprador'],
-                ['Costo de transporte', 'A cargo del comprador'],
+                ['Modalidad', 'Recojo en planta por el vendedor'],
+                ['Costo de transporte', 'A cargo del vendedor'],
                 ['Horario de recojo', 'Lunes a viernes, 8:00 a 16:00'],
                 ['Carga', 'Carga manual']
             ]
@@ -207,6 +207,51 @@
 
     CM.leerMateriales = () => cargar('materiales', CM.semillaMateriales);
     CM.guardarMateriales = (lista) => { CM.guardar('version', CM.VERSION); return CM.guardar('materiales', lista); };
+
+    CM.confirmarEntrega = function (materialId, empresaReceptora) {
+        const lista = CM.leerMateriales();
+        const material = lista.find(m => m.id === materialId);
+        const coordinacion = window.CMComunicacion
+            ? window.CMComunicacion.getCoordinacion(materialId)
+            : null;
+
+        if (!material) throw new Error('No se encontró el material.');
+        if (!coordinacion) throw new Error('Primero debe coordinarse el recojo.');
+        if (coordinacion.estado !== 'Recogido') {
+            throw new Error('No se puede confirmar la entrega porque el recojo aún no se ha realizado. Registra el recojo como realizado primero.');
+        }
+        if (material.estado === 'cerrado') throw new Error('La entrega ya fue confirmada.');
+        const sesion = CM.getUsuarioSesion();
+        if (sesion.rol !== 'receptor' || sesion.empresa !== empresaReceptora) {
+            throw new Error('Solo la empresa receptora activa puede confirmar esta entrega.');
+        }
+        if (coordinacion.empresaReceptora &&
+            coordinacion.empresaReceptora !== empresaReceptora) {
+            throw new Error('El recojo está coordinado para otra empresa receptora.');
+        }
+        if (!empresaReceptora || !empresaReceptora.trim()) {
+            throw new Error('No se pudo identificar la empresa receptora.');
+        }
+
+        const fecha = new Date();
+        const fechaRegistro = fecha.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+        material.estado = 'cerrado';
+        material.fechaEntrega = fechaRegistro;
+        material.confirmacionEntrega = {
+            empresa: empresaReceptora.trim(),
+            fecha: fechaRegistro
+        };
+        CM.registrarCambio(material, `Entrega confirmada por ${empresaReceptora.trim()}`);
+
+        if (!CM.guardarMateriales(lista)) {
+            throw new Error('No se pudo guardar la confirmación. Inténtalo nuevamente.');
+        }
+        if (!window.CMComunicacion.actualizarEstadoCoordinacion(materialId, 'Entregado')) {
+            throw new Error('No se pudo actualizar el estado del recojo.');
+        }
+        CM.auditar('Entrega confirmada por receptor', `${material.nombre} → ${empresaReceptora.trim()}`);
+        return material.confirmacionEntrega;
+    };
 
     /* ---------- Sincronización con Admin (HU-042 a HU-048) ---------- */
     CM.leerCategorias = function () {
@@ -267,33 +312,27 @@
 
     /* ---------- Sesión dinámica según rol activo (HU-042, HU-043) ---------- */
     CM.getUsuarioSesion = function () {
-        const rol = localStorage.getItem('cm_rol_activo_v1') || 'generador';
-        const porDefecto = {
-            generador: { id: 'u1', nombre: 'Alejandro Cumpen', empresa: 'Planta Norte S.A.C.', iniciales: 'PN', rol: 'generador', activo: true, motivoSuspension: '' },
-            receptor:  { id: 'u2', nombre: 'Valeria Paredes',  empresa: 'EcoPlast Industrial S.A.', iniciales: 'EP', rol: 'receptor', activo: true, motivoSuspension: '' },
-            soporte:   { id: 'u3', nombre: 'Laura Gómez',      empresa: 'Mesa Soporte CircularMatch', iniciales: 'MS', rol: 'soporte', activo: true, motivoSuspension: '' },
-            admin:     { id: 'u4', nombre: 'Roberto Salazar',  empresa: 'Administración Central', iniciales: 'AC', rol: 'admin', activo: true, motivoSuspension: '' }
+        const cuenta = window.CMAuth && window.CMAuth.obtenerUsuarioActual();
+        if (!cuenta) return null;
+        const empresa = cuenta.empresa || 'Empresa sin registrar';
+        const partes = empresa.trim().split(/\s+/);
+        const iniciales = partes.length >= 2
+            ? (partes[0][0] + partes[1][0]).toUpperCase()
+            : empresa.slice(0, 2).toUpperCase();
+        return {
+            ...cuenta,
+            empresa,
+            activo: cuenta.activo !== false && cuenta.eliminado !== true,
+            motivoSuspension: cuenta.eliminado
+                ? (cuenta.motivoEliminacion || 'La cuenta fue eliminada.')
+                : (cuenta.motivoSuspension || ''),
+            iniciales
         };
-        try {
-            const raw = localStorage.getItem('cm_adm_usuarios_v1');
-            if (raw) {
-                const usuarios = JSON.parse(raw);
-                const encontrado = usuarios.find(u => u.rol === rol);
-                if (encontrado) {
-                    const partes = encontrado.empresa.trim().split(/\s+/);
-                    const iniciales = partes.length >= 2
-                        ? (partes[0][0] + partes[1][0]).toUpperCase()
-                        : encontrado.empresa.slice(0, 2).toUpperCase();
-                    return { ...encontrado, iniciales };
-                }
-            }
-        } catch (e) { /* fallback */ }
-        return porDefecto[rol] || porDefecto.generador;
     };
 
     CM.usuarioActivoSuspendido = function () {
         const sesion = CM.getUsuarioSesion();
-        return sesion ? sesion.activo === false : false;
+        return sesion ? sesion.activo === false || sesion.eliminado === true : false;
     };
 
     /* ---------- Utilidades ---------- */
@@ -445,8 +484,11 @@ window.CM = CM;
     window.CMComunicacion = {
         getAlertas(rolFiltro = null) {
             const todas = JSON.parse(localStorage.getItem(STORAGE_KEYS_P2.ALERTAS) || '[]');
-            if (!rolFiltro) return todas;
-            return todas.filter(a => !a.destinatarioRol || a.destinatarioRol === 'todos' || a.destinatarioRol === rolFiltro);
+            const disponibles = todas.filter(a =>
+                !(a.destinatarioRol === 'admin' && String(a.urlDestino || '').startsWith('soporte.html?ticket='))
+            );
+            if (!rolFiltro) return disponibles;
+            return disponibles.filter(a => !a.destinatarioRol || a.destinatarioRol === 'todos' || a.destinatarioRol === rolFiltro);
         },
         marcarAlertaLeida(alertaId) {
             const alertas = JSON.parse(localStorage.getItem(STORAGE_KEYS_P2.ALERTAS) || '[]').map(a =>
@@ -545,11 +587,18 @@ window.CM = CM;
         },
         guardarCoordinacion(materialId, datos) {
             const coords = JSON.parse(localStorage.getItem(STORAGE_KEYS_P2.COORDINACIONES) || '{}');
+            const existente = coords[materialId] || {};
+            const sesion = CM.getUsuarioSesion();
             coords[materialId] = {
                 fechaEntrega: datos.fechaEntrega,
                 horario: datos.horario,
                 condiciones: datos.condiciones,
-                estado: 'Coordinado',
+                empresaReceptora: datos.empresaReceptora ||
+                    (sesion.rol === 'receptor' ? sesion.empresa : existente.empresaReceptora) || '',
+                estado: existente.estado === 'Recogido' || existente.estado === 'Entregado'
+                    ? existente.estado
+                    : 'Coordinado',
+                ...(existente.fechaRecojoRealizado ? { fechaRecojoRealizado: existente.fechaRecojoRealizado } : {}),
                 registradoEn: new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })
             };
             localStorage.setItem(STORAGE_KEYS_P2.COORDINACIONES, JSON.stringify(coords));
@@ -560,6 +609,11 @@ window.CM = CM;
             const coords = JSON.parse(localStorage.getItem(STORAGE_KEYS_P2.COORDINACIONES) || '{}');
             if (!coords[materialId]) return null;
             coords[materialId].estado = estado;
+            if (estado === 'Recogido') {
+                coords[materialId].fechaRecojoRealizado = new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+            } else if (estado === 'Coordinado') {
+                delete coords[materialId].fechaRecojoRealizado;
+            }
             localStorage.setItem(STORAGE_KEYS_P2.COORDINACIONES, JSON.stringify(coords));
             return coords[materialId];
         }
